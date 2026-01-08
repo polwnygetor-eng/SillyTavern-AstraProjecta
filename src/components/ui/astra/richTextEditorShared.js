@@ -1,9 +1,9 @@
 import * as React from "react"
-import { resolveContext } from "@/astra/shared/characters/characterData.js"
-import { renderMarkdownToHtml } from "@/astra/shared/markdown/renderMarkdown.js"
+import { resolveContext } from '@/packages/core/characters/characterData.js'
+import { renderMarkdownToHtml } from "@/packages/ui-kit/dom/markdown/renderMarkdown.js"
 import { cn } from "@/lib/utils"
 
-const TOKEN_PLACEHOLDER = "— tokens"
+const TOKEN_PLACEHOLDER = "— Tokens"
 const TOKEN_LOADING = "Counting..."
 
 export function TokenizedPreview({ value, emptyLabel = "Not provided.", className }) {

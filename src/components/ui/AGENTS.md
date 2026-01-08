@@ -11,8 +11,8 @@ Use this guide when adding or modifying shadcn/vaul primitives inside the UI lib
 - When you need bespoke behavior (e.g., slot-based headers), expose light wrappers (`DialogShell`, `DrawerShell`) right next to the primitive so features can opt in without duplicating class names.
 
 ## Styling & Overrides
-- Shared overrides live in `src/components/ui/astra/shadcn-overrides.css`. This file is imported from `src/astra/style.css`, ensuring every Astra surface receives the same treatment.
-- Extend the overrides file when adding new Astra selectors. Keep everything token-driven by referencing `src/astra/styles/theme.css` custom properties.
+- Shared overrides live in `src/components/ui/astra/shadcn-overrides.css`. This file is imported from `src/styles/astra.css`, ensuring every Astra surface receives the same treatment.
+- Extend the overrides file when adding new Astra selectors. Keep everything token-driven by referencing `src/styles/theme.css` custom properties.
 - If a primitive requires local Tailwind tweaks, keep them scoped to the component file but still emit the Astra class so overrides can layer on top.
 
 ## Toggle & Tooltip Interop
@@ -32,7 +32,7 @@ Use this guide when adding or modifying shadcn/vaul primitives inside the UI lib
 ## Workflow Reminders
 - Run `npx shadcn-ui@latest add <component>` (via `components.json`) only when you need new primitives; otherwise keep manual edits minimal to ease upstream diffing.
 - After editing a primitive, run `npm run lint -- --fix --quiet` to satisfy the project-wide lint requirement.
-- Document any new Astra selectors in `AGENTS.md` (root) or `src/astra/AGENTS.md` if they affect runtime behavior, so other contributors know they exist before renaming/removing them.
+- Document any new Astra selectors in the root `AGENTS.md` (or relevant feature AGENTS files) if they affect runtime behavior, so other contributors know they exist before renaming/removing them.
 
 ## Breadcrumb notes
 - `src/components/ui/breadcrumb.jsx` tags the root with `data-astra-component="Breadcrumb"` plus `.astra-breadcrumb*` markers (`__list`, `__item`, `__link`, `__page`, `__separator`, `__ellipsis`). Target these selectors in overrides instead of redefining feature-local breadcrumb CSS.

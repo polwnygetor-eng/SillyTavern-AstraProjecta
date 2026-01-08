@@ -1,9 +1,9 @@
-import { initializeAstraRuntime } from './astra/bootstrap.js'
+import { createDesktopRuntime } from '@/app/desktop/runtime.js'
 import './styles/globals.css'
-import './astra/style.css'
+import './styles/astra.css'
 
 function bootstrapAstraProjecta() {
-	const runtime = initializeAstraRuntime()
+	const runtime = createDesktopRuntime()
 	if (!runtime) {
 		console.error('[AstraProjecta] Failed to initialize runtime.')
 	}

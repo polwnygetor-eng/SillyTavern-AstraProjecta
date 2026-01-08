@@ -102,7 +102,7 @@ export function RichTextEditorCodemirror({
     : isLoading
       ? TOKEN_LOADING
       : Number.isFinite(count)
-        ? `${count} tokens`
+        ? `${count} Tokens`
         : TOKEN_PLACEHOLDER
   const shouldShowTokens = tokensEnabled && tokensDisplay !== null
 

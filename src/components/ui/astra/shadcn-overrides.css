@@ -21,6 +21,42 @@
 [data-astra-component="Select"] [data-slot="select-trigger"] {
     width: 100%;
     min-width: 160px;
+    box-shadow: none !important;
+    --tw-ring-color: transparent;
+    --tw-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
+}
+
+.astra-dropdownSelect__trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 38px;
+    text-align: left;
+    padding-left: 12px;
+    padding-right: 16px;
+}
+
+.astra-dropdownSelect__menu {
+    min-width: 136px;
+}
+
+.astra-dropdownSelect__item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+}
+
+.astra-dropdownSelect__itemLabel {
+    flex: 1;
+    min-width: 0;
+}
+
+.astra-dropdownSelect__check {
+    color: var(--foreground);
 }
 
 .astra-tooltip {

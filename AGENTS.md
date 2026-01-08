@@ -8,16 +8,19 @@
 ## Build and Test Commands
 - Install dependencies: `npm install`
 - Start development server (webpack dev server): `npm run dev`
+- Dev server now serves from memory and no longer writes to `dist/`; for file-based testing inside SillyTavern use `npm run dev:watch` (writes a dev-mode bundle to `dist/` without dev-server clients).
 - Production build: `npm run build`
+- Clean + production build: `npm run build:clean` (clears `dist/` first)
+- Dist safety check: `npm run check:dist` (also runs automatically after `npm run build`; fails if a webpack-dev-server client slipped into `dist/index.js`)
 - Lint source files (ESLint via react-app config): `npm run lint`
 - Run unit tests (Vitest): `npm test`
 
 ## Code Style Guidelines
 - JavaScript/JSX, React 18, and Tailwind CSS are the main stack; prefer functional components and hooks.
 - Follow the `eslint-config-react-app` ruleset (see `.eslintrc` in `package.json`).
-- Keep components small and focused; colocate related UI logic within `src/astra/...` subdirectories.
+- Keep components small and focused; colocate related UI logic within the relevant `src/app/*` or `src/packages/*` feature folders.
 - Favor handcrafted CSS for layout and styling; lean on Tailwind utility classes only where required by `src/components/ui`.
-- Reference the design tokens in `src/astra/styles/theme.css` (and related theme files) instead of hard-coding colors, spacing, or typography values; introduce new tokens when necessary.
+- Reference the design tokens in `src/styles/theme.css` (and related theme files) instead of hard-coding colors, spacing, or typography values; introduce new tokens when necessary.
 - Add concise comments only where intent is non-obvious (complex logic, side-effects, integrative behavior).
 
 ## Testing Instructions
@@ -36,19 +39,89 @@
 - **File naming:** feature modules use lowerCamelCase filenames for JS (e.g., `rightSidebarView.js`) and kebab-case for CSS (`chat-manager.css`). React/TSX under `src/components/ui` follow PascalCase component exports.
 - **Module pattern:** non-React UI pieces expose factory helpers like `createRightSidebarView` that return DOM nodes plus lifecycle hooks. Extend these factories instead of rewriting to classes.
 - **Import style:** prefer `@/` alias for root-scoped shared utilities and relative paths within the same feature folder. Keep extension paths shallow to avoid brittle `../../..` chains.
-- **Styling system:** core styling lives in `src/astra/styles` and feature-local `.css` files that lean on custom properties, nested selectors, and BEM-ish modifiers (`block__element--variant`). Tailwind utilities are reserved for the `src/components/ui` library.
-- **Design tokens:** prefer the CSS custom properties defined in `src/astra/styles/theme.css` (and its imports) to keep color, typography, and spacing consistent. Extend the token set before introducing literal values.
+- **Styling system:** core styling lives in `src/styles` and feature-local `.css` files that lean on custom properties, nested selectors, and BEM-ish modifiers (`block__element--variant`). Tailwind utilities are reserved for the `src/components/ui` library.
+- **Design tokens:** prefer the CSS custom properties defined in `src/styles/theme.css` (and its imports) to keep color, typography, and spacing consistent. Extend the token set before introducing literal values.
 - **Iconography:** pull inline icons from `lucide-react` (already installed) whenever possible so the UI stays visually consistent; only reach for other icon sets if lucide lacks the needed glyph.
-- **State & events:** global/shared state should compose the stores in `src/astra/state`. UI components typically receive an event source or controller object; reuse those channels instead of introducing new globals.
+- **State & events:** global/shared state should compose the stores under `src/packages/core` or feature-owned stores (e.g., navigation’s `sidebarNavStore`) instead of scattering ad-hoc state in views. UI components typically receive an event source or controller object; reuse those channels instead of introducing new globals.
+
+## Restructure Blueprint (Desktop + Mobile)
+- Build pipeline stays the same: keep webpack/Tailwind/manifest as-is. `src/index.js` remains the manifest entry and should just bootstrap into the new product assemblies.
+- Product assemblies live under `src/app`: `src/app/desktop/` (router/layout/slots, desktop entry) and `src/app/mobile/` (router/layout/slots, mobile entry) with shared route schema/helpers in `src/app/shared/`.
+- Core/shared stack lives under `src/packages/core/` (bootstrap glue, SillyTavern context helpers, global stores, design tokens) and `src/packages/ui-kit/` (DOM factories, styling bridges).
+- Features stay plug-in style under `src/packages/features/`: `chat/`, `navigation/`, `chat-management/`, `ai-settings/` (drawer porting + snapshots), `persona/`, `user-settings/`, `home/` (home view/identity). Add more feature folders instead of nesting ad-hoc code in app assemblies.
+- UI boundaries: keep `src/components/ui/` as pure shadcn/vaul. Put Astra-specific React wrappers in `src/components/ui/astra/` (e.g., ResponsiveDialog, z-index dropdown/select). DOM-only factories belong in `src/packages/ui-kit/dom/`.
+- Slot + router rules: each product (desktop/mobile) owns its router and slot mapping; features register via exposed slots/APIs, not by poking into sibling DOM. Follow the shared route schema so desktop/mobile stay compatible.
+- Migration notes: update `jsconfig/tsconfig` + webpack aliases for the new folders; preserve SillyTavern-owned IDs/classes queried by jQuery; avoid rendering React into ST-managed nodes.
+
+```
+src/
+├─ app/
+│  ├─ desktop/          # desktop entry, router, layout/slot mapping
+│  ├─ mobile/           # mobile entry, router, layout/slot mapping
+│  └─ shared/           # route schema, shared bootstrap helpers
+├─ packages/
+│  ├─ core/             # bootstrap glue, ST context helpers, global stores, design tokens
+│  ├─ ui-kit/
+│  │  ├─ dom/           # DOM factories
+│  │  └─ ...            # styling bridges, shared UI helpers
+│  └─ features/
+│     ├─ navigation/    # nav rail items, route schema helpers
+│     ├─ chat/
+│     ├─ chat-session/    # chat conversation UI (message feed, send form, message actions)
+│     ├─ chat-management/ # chat list, quick switch, notifications
+│     ├─ ai-settings/   # AI settings drawers, porting, snapshots
+│     ├─ persona/       # persona management UI + adapters/watchers
+│     ├─ user-settings/
+│     └─ home/          # home view/identity
+└─ components/
+   └─ ui/
+      ├─ ...            # pure shadcn/vaul
+      └─ astra/         # Astra React wrappers (e.g., ResponsiveDialog, dropdown/select with z-index fixes)
+```
+
+### Restructure progress (status)
+- ✅ 核心重構已完成並落在 `src/app/*`、`src/packages/*`；`src/astra` 已移除，Runtime/路由/功能模組都已遷移並穩定運作。
+- ⏳ 尚待後續的小掃尾：alias 清理、CSS/資產瘦身（headerShell.css/navRail.css/sidebarShell.css）以及文件同步（去除已淘汰的 shim 註記）。
+
+### Feature naming notes
+- Prefer functional names (navigation, chat-session, chat-management, ai-settings, persona, home, user-settings) over positional ones (sidebar/right-sidebar). Avoid mixing multiple concerns inside an app assembly; features should expose mount/register APIs that products call via slots.
+- Persona is treated as a feature: includes nav item + footer persona button, legacy persona management/edit tabs, and the avatar watcher. Bridge SillyTavern persona data through a small adapter (e.g., current persona id/name/avatar, watcher registration) to isolate ST globals. UI pieces (buttons, tabs, avatars) should live in `components/ui/astra/` (React) or `packages/ui-kit/dom/` (DOM factories), assembled by the persona feature.
+- Home identity (e.g., mobile entity identity bar) is separate from persona; keep it under `features/home/`.
+
+### Migration mapping (current → target)
+- Navigation → `packages/features/navigation/`: nav rail/layout now live in the feature (`navConfig`, `sidebarNavStore`, `mobileNavRail`, `sidebarNavRail`); legacy `src/astra/app-shell/main/navigation/*` folder is removed.
+- Chat session (core chat UI, send form, message actions) → `packages/features/chat-session/`: send form + message actions live under `src/packages/features/chat-session/*`; legacy `src/astra/app-shell/main/chat/send-form` and messageActions removed.
+- Chat management → `packages/features/chat-management/`: legacy path was `src/astra/app-shell/sidebar/panels/chat/**/*` (categories/current/notifications/quick switch/shared controllers).
+- AI settings (right sidebar drawers, snapshots) → `packages/features/ai-settings/`: `src/astra/app-shell/main/right-sidebar/**/*`, `src/astra/app-shell/main/right-sidebar/panels/aiSettings.js`, drawer porting helpers.
+- Persona → `packages/features/persona/`: `src/astra/app-shell/sidebar/modules/legacy/personaManagement.js` (now `packages/features/persona/index.js`), persona wiring in `src/app/desktop/sidebar/shell/index.js`, nav item in `src/packages/features/navigation/navConfig.js`, avatar watcher `src/packages/features/persona/avatarWatcher.js` (shim was `src/astra/utils/personaAvatar.js`), avatar helpers `src/packages/core/adapters/avatarSources.js`, mobile hook in `src/packages/features/navigation/mobileNavRail.js`, avatar source util in `src/astra/app-shell/main/right-sidebar/panels/portrait/utils/avatarSource.js`. Treat ST persona access as an adapter layer inside the feature.
+- Home → `packages/features/home/`: legacy `src/astra/app-shell/main/main-area/views/home/**/*` removed; home lives under `src/packages/features/home/main/*` with mobile identity at `src/packages/features/home/mobileHomeIdentity.js`.
+- User settings → `packages/features/user-settings/`: legacy module was `src/astra/app-shell/sidebar/modules/legacy/userSettings.js`, handling now in `app/desktop/sidebar/shell`, nav item in `navConfig.js`.
+- UI wrappers → `components/ui/astra/`: Astra React wrappers (dropdown/select/ResponsiveDialog); move DOM factories to `packages/ui-kit/dom/` if needed.
+- Legacy app shells → `app/desktop` / `app/mobile`: `src/astra/app-shell/**/*` (desktop shell) has been replaced; `src/app/mobile/**/*` now owns the mobile shell (legacy `src/astra/mobile` removed).
+
+### Audit + execution notes
+- Navigation: use `@/packages/features/navigation/...` directly; legacy folder `src/astra/app-shell/main/navigation` is gone.
+- Before moving files, list dependencies with `rg` and update aliases in `jsconfig/tsconfig` + webpack after directories exist.
+- UI shims removed: use `@/components/ui/astra/` for dropdown/select/ResponsiveDialog.
+- Persona watcher shim removed; import directly from `@/packages/features/persona/avatarWatcher.js` (or `@/packages/core/adapters/personaAvatar.js`).
+- Keep SillyTavern DOM boundaries intact: do not rename ST-owned IDs/classes used by jQuery; React mounts only in Astra-owned containers.
+- Move in batches by feature (navigation → chat-management → ai-settings → persona → user-settings → home). After each batch, fix imports, run `npm run lint` and a quick `npm run build` if time allows.
+- Maintain manifest entry: `src/index.js` should delegate to the new app entries without changing `dist` targets.
+
+## Refactor Roadmap (goal: empty/clean `src/astra`)
+- 原則：實作搬遷→修正 import→只留 shim 或移除→lint/build，維持桌機/行動 DOM 合約。
+- ✅ 主要里程碑已完成：導航、聊天管理、AI 設定/右側欄、Persona、User Settings、Home、送出表單與訊息動作、Runtime/Bootstrap、Mobile runtime，全數遷入 `src/app` + `src/packages` 並移除 `src/astra`。
+- ⏳ 後續跟進：CSS/資產瘦身（headerShell/navRail/sidebarShell）與驗證節奏（每批次 `npm run lint`，有時間再 `npm run build` + `npm run check:dist`，煙囪測試 APP_READY/工作區切換/右側欄快照/側邊欄展收）。
 
 ## Runtime Bootstrap & Entry Points
-- `src/index.js` is the bundle entry SillyTavern loads from `manifest.json`; it imports global styles (`src/styles/globals.css`, `src/astra/style.css`) then invokes `initializeAstraRuntime()` from `src/astra/bootstrap.js` once the DOM is ready.
+- `src/index.js` is the bundle entry SillyTavern loads from `manifest.json`; it imports global styles (`src/styles/globals.css`, `src/styles/astra.css`) then invokes the desktop product entry (`createDesktopRuntime()` from `src/app/desktop/runtime.js`, which forwards to the shared runtime initializer) once the DOM is ready.
+- Bootstrap runtime implementation lives at `src/packages/core/runtime/bootstrapRuntime.js`; bootstrap shims were removed—import from the package path directly.
 - The bootstrap returns the assembled runtime object; check the return value and log through `[AstraProjecta]` if initialization fails (matches existing guard).
 - DOMContentLoaded handling mirrors SillyTavern’s extension loader. If you add async setup work, keep the bootstrap idempotent—multiple calls should no-op after the runtime is live.
 - Any new lifecycle touch points should hang off `initializeAstraRuntime()` rather than adding listeners in `src/index.js` so we maintain a single boot coordinator.
 - Workspace selection is coordinated through `workspaceBridge.setMode` (wired from `createShell()` to `assembleLayout()`); calling it switches the `primaryBarRight` registration, restores the right sidebar snapshot for the active workspace (`chat`, `world-info`, `extensions`), and updates layout-only affordances such as `bg1`.
 - `primaryBarLeft` renders `[sidebarToggleButton] + [primaryTitleDivider] + [characterSection] + [primaryTitleSlot]`. The divider is a dedicated `div` (`#primaryTitleDivider.astra-primary-divider`) so do not reintroduce pseudo-element separators.
-- Non-chat headings must come from `createPrimaryHeadingNode()` (`src/astra/app-shell/main/main-area/services/primaryHeading.js`) and mount via `applyPrimaryHeadingToSlot()`. These helpers assign readable IDs per nav (e.g., `sillyTavernPrimaryHeading`, `worldsLorebooksPrimaryHeading`) and toggle the divider visibility; avoid using the legacy `.sts-heading` classes.
+- Non-chat headings must come from `createPrimaryHeadingNode()` (`src/app/desktop/main/main-area/services/primaryHeading.js`) and mount via `applyPrimaryHeadingToSlot()`. These helpers assign readable IDs per nav (e.g., `sillyTavernPrimaryHeading`, `worldsLorebooksPrimaryHeading`) and toggle the divider visibility; avoid using the legacy `.sts-heading` classes.
 
 ## UI Component Library (`src/components/ui`)
 - Houses the shadcn/vaul React primitives (`select.tsx`, `drawer.tsx`) plus shared Tailwind helpers (`src/lib/utils.ts`).
@@ -59,34 +132,35 @@
 - Utility `cn()` merges class names with Tailwind awareness—lean on it instead of ad-hoc string concatenation.
 
 ## Styling Layers & CSS Pipeline
-- `src/astra/style.css` is the Astra stylesheet entry. It imports feature-level CSS slices (`styles/theme.css`, right sidebar bundles, sidebar shells, etc.). Add new layout or feature styles by creating targeted files under `src/astra/...` and importing them here.
+- `src/styles/astra.css` is the Astra stylesheet entry. It imports feature-level CSS slices (theme, right sidebar bundles, sidebar shells, etc.). Add new layout or feature styles by creating targeted files under the relevant app/feature folder and importing them here.
 - `src/components/ui/astra/shadcn-overrides.css` centralizes Astra-specific overrides for shadcn/vaul components; the selectors assume the `.astra-*` classes/data attributes injected by the wrappers.
 - `src/styles/globals.css` configures Tailwind base layers and shared CSS variables consumed by the shadcn components. Tokens here complement (not replace) the Astra design tokens—mirror values when bridging the two systems.
-- Keep project-wide tokens in `src/astra/styles/theme.css`; if you introduce new color or spacing values for React components, define matching CSS custom properties and use them via Tailwind’s `theme.extend` when practical.
+- Keep project-wide tokens in `src/styles/theme.css`; if you introduce new color or spacing values for React components, define matching CSS custom properties and use them via Tailwind’s `theme.extend` when practical.
 - Avoid global resets beyond what already exists; scope overrides beneath Astra containers to prevent SillyTavern regressions.
 
 ## Sidebar Panels Topology
-- All sidebar panels register through `src/astra/app-shell/sidebar/panels/index.js`, which exports renderers for AI settings, persona/character management, user settings, and chat management.
-- Desktop nav sections live in `src/astra/app-shell/main/navigation/navConfig.js`. The top rail renders the SillyTavern brain button (`id: 'home'`) before `chat`, `world-info`, and `extensions`; the brain icon is an inline SVG that follows `currentColor`, so adjust colors via `navRail.css`.
-- The chat management feature is further modularized under `panels/chat-management/` (categories, current chats, notifications, quick switch, shared utilities). Follow this layout when adding new chat tools to keep controllers, stores, and UI separated.
-- Shared panel helpers (e.g., `createChatListController`, `bindEntityAvatar`) live in `panels/chat-management/shared/`. Reuse these before creating new state holders.
+- Sidebar panels register through `src/app/desktop/sidebar/panels/index.js`, which exports renderers for AI settings, persona/character management, user settings, and chat management.
+- Desktop nav sections live in `src/packages/features/navigation/navConfig.js`. The top rail renders the SillyTavern brain button (`id: 'home'`) before `chat`, `world-info`, and `extensions`; adjust colors via `src/app/desktop/sidebar/styles/navRail.css`.
+- Chat management slices live under `src/packages/features/chat-management/` (categories, current chats, notifications, quick switch, shared utilities). Follow this layout when adding new chat tools to keep controllers, stores, and UI separated.
+- Shared panel helpers (e.g., `createChatListController`, `bindEntityAvatar`) live in `src/packages/features/chat-management/shared/`. Reuse these before creating new state holders.
 - When adding a new panel, provide a renderer that accepts the shell-provided container and respects the persistence hooks defined in `sidebarState`.
 
 ## Right Sidebar & AI Settings Drawers
-- `src/astra/app-shell/main/right-sidebar/runtime/createRightSidebarRuntime.js` composes the right sidebar, registers lore/portrait/chat info buttons, ports SillyTavern drawers, and exposes persistence handlers.
+- `src/packages/features/ai-settings/right-sidebar/runtime/createRightSidebarRuntime.js` composes the right sidebar, registers lore/portrait/chat info buttons, ports SillyTavern drawers, and exposes persistence handlers.
 - Drawer migration uses `preparePortedDrawers()` and `portDrawerInto()`; update the `DRAWER_MAPPINGS` array when SillyTavern adds new blocks that belong in the AI settings tab.
-- `renderAiSettings()` in `panels/aiSettings.js` receives the ported drawers, creates secondary tabs, and repositions the `#completion_prompt_manager_popup` between desktop and mobile layouts. When adjusting drawer behavior, keep the MutationObserver and media query flow intact so late-mounting DOM from SillyTavern remains supported.
+- `renderAiSettings()` in `src/packages/features/ai-settings/panel/aiSettingsPanel.js` receives the ported drawers, creates secondary tabs, and repositions the `#completion_prompt_manager_popup` between desktop and mobile layouts. When adjusting drawer behavior, keep the MutationObserver and media query flow intact so late-mounting DOM from SillyTavern remains supported.
 - Right sidebar controllers expose APIs (`controllers.lore`, `registers.hydrateAiSettingsTab`) for other modules. Wire new behavior through these registries rather than reaching into DOM nodes directly.
-- The right sidebar controller now exposes `getStateSnapshot()` / `applySnapshot()`. `assembleLayout()` persists a snapshot per workspace before switching modes so buttons/panels remain independent across Chat, Worlds/Lorebooks, and Extensions.
+- The right sidebar controller exposes `getStateSnapshot()` / `applySnapshot()`. `assembleLayout()` persists a snapshot per workspace before switching modes so buttons/panels remain independent across Chat, Worlds/Lorebooks, and Extensions.
 
 ## Mobile Runtime Notes
-- Mobile-specific orchestration lives under `src/astra/mobile/` (runtime, state, UI, utils). `createMobileRuntime()` handles layout switching and overlays; state utilities manage classes such as `MOBILE_LAYOUT_CLASS` that desktop logic checks before toggling sidebars.
+- Mobile-specific orchestration lives under `src/app/mobile/` (runtime, state, UI, utils). `createMobileRuntime()` handles layout switching and overlays; state utilities manage classes such as `MOBILE_LAYOUT_CLASS` that desktop logic checks before toggling sidebars.
 - `mobile/utils/device.js` exports `getMobileMediaQuery()` and `isMobile()`; use these helpers instead of recreating matchMedia logic so the sidebar/AI settings relocation stays consistent.
 - Any feature that changes visibility based on layout should consult the mobile state helpers (`showMobileMainArea`, `hideMobileMainArea`, etc.) to avoid desynchronizing the mobile shell.
-- Mobile nav rail is now independent: `createMobileNavRail()` (`src/astra/mobile/ui/mobileNavRail.js`) renders into `#mobileSidebarNavRail` while the mobile shell is mounted. `createMobileShellRuntime()` temporarily detaches the desktop `#sidebarNavRail`, mounts the mobile rail, and restores the desktop version when returning to wide layouts. The mobile rail mirrors `sidebarNavStore` snapshots and always injects the `chat` button into the middle section immediately after `ai-settings` / `user-settings` so the primary actions stay centered. On mobile, selecting the `chat` nav item only updates the active tab; workspace tabs such as `world-info` / `extensions` are the ones that reveal the main content area, while the chat pane is opened via chat list interactions.
+- Mobile nav rail is now independent: `createMobileNavRail()` (`src/packages/features/navigation/mobileNavRail.js`) renders into `#mobileSidebarNavRail` while the mobile shell is mounted. `createMobileShellRuntime()` temporarily detaches the desktop `#sidebarNavRail`, mounts the mobile rail, and restores the desktop version when returning to wide layouts. The mobile rail mirrors `sidebarNavStore` snapshots and always injects the `chat` button into the middle section immediately after `ai-settings` / `user-settings` so the primary actions stay centered. On mobile, selecting the `chat` nav item only updates the active tab; workspace tabs such as `world-info` / `extensions` are the ones that reveal the main content area, while the chat pane is opened via chat list interactions.
+- Desktop nav rail uses `createSidebarNavRail()` (`src/packages/features/navigation/sidebarNavRail.js`); the sidebar shell passes the quick-switch host and chat avatar binding into it while `sidebarNavStore` remains the source of sections/active-tab state.
 
 ## AI Agent Guidelines
-- **Follow existing patterns:** before building new UI or data flows, inspect sibling modules (e.g., `src/astra/app-shell/main/right-sidebar/*`, `src/astra/app-shell/sidebar/panels/*`) and keep naming, structure, and DOM IDs consistent.
+- **Follow existing patterns:** before building new UI or data flows, inspect sibling modules in `src/app/desktop/*`, `src/app/mobile/*`, and `src/packages/features/*` and keep naming, structure, and DOM IDs consistent.
 - **Consult documentation:** skim `README.md`, this `AGENTS.md`, and any feature-level comments before large changes. When integrating with SillyTavern, check upstream extension docs to avoid breaking assumptions.
 - **Linting & formatting:** after every code change run `eslint --fix --quiet`. Resolve any remaining lint errors manually before considering the task complete.
 - **Testing cadence:** execute `npm test` (or focused Vitest suites) when modifying state management, utilities, or DOM behavior. Add coverage for new edge cases instead of relying solely on manual verification.
@@ -96,8 +170,7 @@
 - **Language quality:** write code, comments, and documentation in clear, concise English to keep communication consistent.
 
 ## Nested Documentation
-- `src/astra/AGENTS.md` drills into the runtime implementation (bootstrap glue, stores, right sidebar anatomy). Review it before altering Astra internals; this root file focuses on high-level policies and cross-cutting conventions.
-- `src/astra/app-shell/main/main-area/views/home/AGENTS.md` covers the SillyTavern home view shell, character-card browser wiring, and layout/styling rules for `astraMainHomeView`.
+- `src/packages/features/home/AGENTS.md` covers the SillyTavern home view shell, character-card browser wiring, and layout/styling rules for `astraMainHomeView`.
 - Keep the two documents in sync—when you teach future agents a new pattern in the runtime guide, add a pointer or short summary here so contributors know where to look.
 
 ## SillyTavern Overview (For Astra Devs)
@@ -127,7 +200,7 @@ SillyTavern owns and mutates large portions of the DOM via jQuery. To avoid conf
   - Mount React only into Astra-owned containers (e.g., `#astra-projecta-react-root`) or elements you create.
   - Keep SillyTavern-owned nodes as source of truth; update via ST services/events, not React renders.
   - When integrating legacy drawers/panels, use Astra helpers to move/lock them instead of ad‑hoc re-parenting.
-  - Scope all styles under Astra containers or dedicated body classes; rely on design tokens from `src/astra/styles/theme.css`.
+  - Scope all styles under Astra containers or dedicated body classes; rely on design tokens from `src/styles/theme.css`.
   - Prefer `console.error`/`console.warn` with the `[AstraProjecta]` prefix for actionable logs only.
 
 - Don’t
@@ -173,12 +246,11 @@ Refer back to `Writing-Extensions.md` for more examples that show how `eventSour
   - `loading_order`: relative load priority among extensions.
   - Optional: `requires`, `optional`, `dependencies`, `minimum_client_version`, `i18n` mappings.
 - Keep output files under `dist/` and ensure paths remain stable; SillyTavern resolves them relative to the extension directory.
-- Store bundled SVGs and similar static art under `src/astra/assets/` (e.g., `src/astra/assets/branding/ST-brain.svg`) so Webpack can include them via `new URL('@/astra/assets/branding/ST-brain.svg', import.meta.url).href` or CSS-relative imports.
 - Favor a conservative `loading_order` to avoid races with extensions that move shared UI.
 
 ## CSS Isolation & Tokens
 - Scope Astra styles under stable containers or body classes used by the runtime (e.g., `#astra-projecta-react-root`, `body.astra-mobile-layout`).
-- Use design tokens from `src/astra/styles/theme.css` (spacing, typography, colors, surfaces). Extend tokens rather than hard-coding values.
+- Use design tokens from `src/styles/theme.css` (spacing, typography, colors, surfaces). Extend tokens rather than hard-coding values.
 - Avoid leaking styles into SillyTavern components; don’t override ST selectors unless intentionally integrating a specific widget.
 
 ## Interop Patterns

@@ -1,0 +1,33 @@
+/* =============================================================
+    Mobile chat form adjustments
+   ============================================================= */
+
+@media screen and (max-width: 600px) {
+    #chat {
+        padding: 4px;
+    }
+
+    #form_sheld {
+        left: 0;
+        width: 100dvw;
+    }
+
+    #send_textarea {
+        max-height: 20dvh;
+        overflow-y: auto;
+    }
+
+    #leftSendForm,
+    #rightSendForm {
+        align-content: flex-end;
+        align-items: flex-end;
+    }
+}
+
+/* Quick Reply context menu layering on mobile */
+@media screen and (max-width: 600px) {
+    body.astra-mobile-layout .ctx-blocker,
+    body.astra-mobile-layout .ctx-menu {
+        z-index: 7000;
+    }
+}

@@ -1,0 +1,28 @@
+/* =============================================================
+    AstraProjecta CSS entrypoint
+   ============================================================= */
+
+@import "./theme.css";
+@import "../components/ui/astra/shadcn-overrides.css";
+@import "../packages/core/styles/foundation.css";
+@import "../app/desktop/main/main-area/styles/layout/index.css";
+@import "../packages/ui-kit/dom/styles/dialogSurfaces.css";
+@import "../packages/ui-kit/dom/components/iconButton.css";
+@import "../packages/ui-kit/dom/components/accentTabs.css";
+@import "../packages/ui-kit/dom/components/secondaryTabs.css";
+@import "../packages/ui-kit/dom/components/segmentedTabs.css";
+@import "../packages/ui-kit/dom/components/labelTabs.css";
+@import "../packages/ui-kit/dom/components/stSelect.css";
+@import "../app/desktop/main/main-area/styles/headerShell.css";
+@import "../app/desktop/sidebar/styles/navRail.css";
+@import "../app/desktop/sidebar/styles/quickPanels.css";
+@import "../packages/features/home/main/homeView.css";
+@import "../packages/features/home/sidebar/homePanel.css";
+@import "../packages/features/chat-management/chat-manager.css";
+@import "../packages/features/ai-settings/right-sidebar/panels/lore-info/loreInfo.css";
+@import "../packages/features/ai-settings/right-sidebar/panels/portrait/characterPortrait.css";
+@import "../packages/features/ai-settings/right-sidebar/panels/entity-info/entityInfo.css";
+@import "../packages/features/chat-session/send-form/sendFormToolbar.css";
+@import "../packages/features/chat-session/message-actions/messageActions.css";
+@import "../app/desktop/sidebar/styles/sidebarShell.css";
+@import "../app/mobile/styles/index.css";

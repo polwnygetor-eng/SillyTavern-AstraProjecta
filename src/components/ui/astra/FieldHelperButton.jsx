@@ -2,7 +2,7 @@ import * as React from "react"
 import { CircleHelp as CircleHelpIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-import { ResponsiveDialog } from "@/astra/shared/ui/ResponsiveDialog.jsx"
+import { ResponsiveDialog } from "@/components/ui/astra/ResponsiveDialog.jsx"
 import { useMediaQuery } from "@/hooks/useMediaQuery"
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { DrawerDescription, DrawerTitle } from "@/components/ui/drawer"
