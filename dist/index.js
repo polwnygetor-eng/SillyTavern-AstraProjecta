@@ -1048,6 +1048,10 @@ const external_personas_js_namespaceObject = external_personas_js_x({ ["getUserA
 const DATA_URL_REGEX = /^data:([a-z]+\/[a-z0-9-+.]+(;[a-z-]+=[a-z0-9-]+)*;?)?(base64)?,([a-z0-9!$&',()*+;=\-_%.~:@/?#]+)?$/i;
 const ABSOLUTE_URL_REGEX = /^[a-z][a-z0-9+.-]*:\/\//i;
 const DEFAULT_USER_AVATAR_PATH = 'User Avatars/';
+function escapeRegex() {
+  let value = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : '';
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 function normalizeAvatarType() {
   let typeHint = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : '';
   const normalized = String(typeHint || '').toLowerCase();
@@ -1082,6 +1086,16 @@ function ensureLeadingSlash(value) {
   if (trimmed.startsWith('/')) return trimmed;
   return "/".concat(trimmed);
 }
+function dedupePersonaBase(path) {
+  let basePath = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : DEFAULT_USER_AVATAR_PATH;
+  if (!path) return '';
+  const normalizedBase = (basePath || DEFAULT_USER_AVATAR_PATH).trim().replace(/^\/+|\/+$/g, '');
+  if (!normalizedBase) return ensureLeadingSlash(path);
+  const pattern = new RegExp("^(?:".concat(escapeRegex(normalizedBase), "\\/)+"), 'i');
+  const withoutLeadingSlash = path.replace(/^\/+/, '');
+  const collapsed = withoutLeadingSlash.replace(pattern, "".concat(normalizedBase, "/"));
+  return ensureLeadingSlash(collapsed);
+}
 function isDataUrl(url) {
   return typeof url === 'string' && DATA_URL_REGEX.test(url);
 }
@@ -1114,16 +1128,16 @@ function buildPersonaPath(fileId) {
   if (!normalizedFile) return '';
   const normalizedBase = (basePath || DEFAULT_USER_AVATAR_PATH).trim().replace(/^\/+/, '');
   if (!normalizedBase) return ensureLeadingSlash(normalizedFile);
-  if (normalizedFile.startsWith(normalizedBase)) return ensureLeadingSlash(normalizedFile);
+  if (normalizedFile.startsWith(normalizedBase)) return dedupePersonaBase(normalizedFile, normalizedBase);
   const baseWithSlash = normalizedBase.endsWith('/') ? normalizedBase : "".concat(normalizedBase, "/");
-  return ensureLeadingSlash("".concat(baseWithSlash).concat(normalizedFile));
+  return dedupePersonaBase("".concat(baseWithSlash).concat(normalizedFile), normalizedBase);
 }
 function resolvePersonaAvatarUrl(fileId) {
   if (!fileId) return '';
   if (typeof external_personas_js_namespaceObject.getUserAvatar === 'function') {
     try {
       const url = (0,external_personas_js_namespaceObject.getUserAvatar)(fileId);
-      if (url) return ensureLeadingSlash(url);
+      if (url) return dedupePersonaBase(url);
     } catch (error) {
       console.warn('[AstraProjecta] failed to resolve persona avatar via imported getUserAvatar', error);
     }
@@ -1131,13 +1145,13 @@ function resolvePersonaAvatarUrl(fileId) {
   if (typeof globalThis.getUserAvatar === 'function') {
     try {
       const url = globalThis.getUserAvatar(fileId);
-      if (url) return ensureLeadingSlash(url);
+      if (url) return dedupePersonaBase(url);
     } catch (error) {
       console.warn('[AstraProjecta] failed to resolve persona avatar via getUserAvatar', error);
     }
   }
   const basePath = typeof globalThis.USER_AVATAR_PATH === 'string' && globalThis.USER_AVATAR_PATH.trim() ? globalThis.USER_AVATAR_PATH : DEFAULT_USER_AVATAR_PATH;
-  return buildPersonaPath(fileId, basePath);
+  return dedupePersonaBase(buildPersonaPath(fileId, basePath), basePath);
 }
 function resolveCharacterAvatarUrl(fileId) {
   if (!fileId) return '';
@@ -33479,8 +33493,9 @@ function createEntityContext(_ref) {
       const groups = typeof getGroups === 'function' ? getGroups() : [];
       return Array.isArray(groups) ? groups.find(g => g) || null : null;
     })();
-    if (!resolvedGroup || !Array.isArray(resolvedGroup === null || resolvedGroup === void 0 ? void 0 : resolvedGroup.memberNames)) return 0;
-    return resolvedGroup.memberNames.length;
+    if (!resolvedGroup || !Array.isArray(resolvedGroup === null || resolvedGroup === void 0 ? void 0 : resolvedGroup.members)) return 0;
+    const uniqueMembers = resolvedGroup.members.filter(member => member !== undefined && member !== null).filter((member, index, list) => list.indexOf(member) === index);
+    return uniqueMembers.length;
   }
   async function getEntityAvatarSources(entity) {
     var _entity$avatar;
@@ -33543,7 +33558,10 @@ function getDefaultAvatar() {
   return avatarUtils_DEFAULT_AVATAR;
 }
 ;// ./src/packages/features/chat-management/shared/chat-filename-utils.js
-const HUMANIZED_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}@\d{2}h\d{2}m\d{2}s\d{3}ms$/i;
+const HUMANIZED_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}@\d{2}h\d{2}m\d{2}s(?:\d{3}ms)?$/i;
+const DEFAULT_NAME_WITH_TIMESTAMP_PATTERN = /^(.*?)(?:\s*-\s*)?(\d{4}-\d{2}-\d{2}@\d{2}h\d{2}m\d{2}s(?:\d{3}ms)?)(?:\.jsonl)?$/i;
+const CHECKPOINT_TOKEN = 'checkpoint #';
+const BRANCH_TOKEN = 'branch #';
 
 /**
  * Formats a chat file name for display, collapsing the default prefix
@@ -33558,17 +33576,20 @@ function chat_filename_utils_formatChatFileNameDisplay(rawName) {
     entityName
   } = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
   const name = typeof rawName === 'string' ? rawName.trim() : '';
-  const entityLabel = typeof entityName === 'string' ? entityName.trim() : '';
-  if (name && entityLabel) {
-    const prefix = "".concat(entityLabel, " - ");
-    if (name.startsWith(prefix)) {
-      const timestamp = name.slice(prefix.length);
-      if (HUMANIZED_TIMESTAMP_PATTERN.test(timestamp)) {
-        return {
-          displayName: timestamp,
-          title: name
-        };
-      }
+  if (name) {
+    const normalized = name.toLowerCase().replace(/\.jsonl$/i, '');
+    if (normalized.startsWith(CHECKPOINT_TOKEN) || normalized.startsWith(BRANCH_TOKEN)) {
+      return {
+        displayName: name,
+        title: name
+      };
+    }
+    const match = DEFAULT_NAME_WITH_TIMESTAMP_PATTERN.exec(name);
+    if (match && HUMANIZED_TIMESTAMP_PATTERN.test(match[2])) {
+      return {
+        displayName: match[2],
+        title: name
+      };
     }
   }
   return {
@@ -34391,6 +34412,7 @@ function mainAreaModule_toPrimitive(t, r) { if ("object" != typeof t || !t) retu
 
 
 
+
 function createMainAreaModule(_ref) {
   var _globalStateStore$get;
   let {
@@ -34587,7 +34609,7 @@ function createMainAreaModule(_ref) {
     eventSource.on(eventTypes.CHAT_CHANGED, handleChatChanged);
   }
   let avatarRequestId = 0;
-  async function applyAvatar(entity, isGroup) {
+  async function applyAvatar(entity) {
     const fallback = getDefaultAvatar();
     const requestId = ++avatarRequestId;
     characterAvatar.onerror = () => {
@@ -34596,17 +34618,15 @@ function createMainAreaModule(_ref) {
     };
     let source = fallback;
     try {
-      if (entity) {
-        const {
-          primary
-        } = await entityContext.getEntityAvatarSources(entity, isGroup);
-        source = primary || fallback;
-      }
+      source = await getCompositeAvatar(entity, {
+        fallback,
+        size: 32
+      });
     } catch (_unused) {
       source = fallback;
     }
     if (requestId !== avatarRequestId) return;
-    characterAvatar.src = source;
+    characterAvatar.src = typeof source === 'string' && source.trim() ? source : fallback;
   }
   async function updateCharacterDisplay() {
     const {

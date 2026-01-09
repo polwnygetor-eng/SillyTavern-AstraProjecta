@@ -125,7 +125,7 @@
         position: relative;
         width: 36px;
         height: 36px;
-        background: var(--surface-muted-t20);
+        background: var(--surface-base-t50);
         border-color: var(--color-base-t10);
         border-radius: 8px;
         opacity: 0.9;

@@ -4,6 +4,7 @@ import { createEntityContext } from '@/app/desktop/main/main-area/state/entityCo
 import { getDefaultAvatar } from '@/app/desktop/main/main-area/services/avatarUtils.js'
 import { createPrimaryHeadingNode, applyPrimaryHeadingToSlot } from '@/app/desktop/main/main-area/services/primaryHeading.js'
 import { formatChatFileNameDisplay } from '@/packages/features/chat-management/shared/chat-filename-utils.js'
+import { getCompositeAvatar } from '@/packages/ui-kit/dom/components/index.js'
 import {
 	getHomeRoute,
 	initializeHomeRoute,
@@ -215,7 +216,7 @@ export function createMainAreaModule({
 
 	let avatarRequestId = 0
 
-	async function applyAvatar(entity, isGroup) {
+	async function applyAvatar(entity) {
 		const fallback = getDefaultAvatar()
 		const requestId = ++avatarRequestId
 
@@ -226,16 +227,13 @@ export function createMainAreaModule({
 
 		let source = fallback
 		try {
-			if (entity) {
-				const { primary } = await entityContext.getEntityAvatarSources(entity, isGroup)
-				source = primary || fallback
-			}
+			source = await getCompositeAvatar(entity, { fallback, size: 32 })
 		} catch {
 			source = fallback
 		}
 
 		if (requestId !== avatarRequestId) return
-		characterAvatar.src = source
+		characterAvatar.src = typeof source === 'string' && source.trim() ? source : fallback
 	}
 
 	async function updateCharacterDisplay() {

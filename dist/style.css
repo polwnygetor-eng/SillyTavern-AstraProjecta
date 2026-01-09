@@ -8898,9 +8898,8 @@ body.waifuMode .zoomed_avatar,
     z-index: 1;
 }
 #send_form {
-    background-color: var(--surface-base);
+    background-color: var(--surface-base-t50);
     border: 1px solid var(--color-base-t20);
-    opacity: 0.6;
     border-radius: 12px;
 }
 #send_textarea {
@@ -10629,7 +10628,7 @@ body.astra-mobile-layout #sidebarFooter {
         position: relative;
         width: 36px;
         height: 36px;
-        background: var(--surface-muted-t20);
+        background: var(--surface-base-t50);
         border-color: var(--color-base-t10);
         border-radius: 8px;
         opacity: 0.9;

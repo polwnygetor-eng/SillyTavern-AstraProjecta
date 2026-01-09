@@ -42,8 +42,11 @@ export function createEntityContext({ getContext, getGroups, getSelectedGroup })
 				const groups = typeof getGroups === 'function' ? getGroups() : []
 				return Array.isArray(groups) ? groups.find(g => g) || null : null
 			})()
-		if (!resolvedGroup || !Array.isArray(resolvedGroup?.memberNames)) return 0
-		return resolvedGroup.memberNames.length
+		if (!resolvedGroup || !Array.isArray(resolvedGroup?.members)) return 0
+		const uniqueMembers = resolvedGroup.members
+			.filter(member => member !== undefined && member !== null)
+			.filter((member, index, list) => list.indexOf(member) === index)
+		return uniqueMembers.length
 	}
 
 	async function getEntityAvatarSources(entity, isGroup = false) {

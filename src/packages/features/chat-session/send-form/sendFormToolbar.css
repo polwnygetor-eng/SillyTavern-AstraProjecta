@@ -30,10 +30,9 @@
 }
 
 #send_form {
-    background-color: var(--surface-base);
+    background-color: var(--surface-base-t50);
     border: 1px solid var(--color-base-t20);
     border-radius: 10px;
-    opacity: 0.6;
     border-radius: 12px;
 }
 

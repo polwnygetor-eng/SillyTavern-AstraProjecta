@@ -5,6 +5,10 @@ const ABSOLUTE_URL_REGEX = /^[a-z][a-z0-9+.-]*:\/\//i
 
 const DEFAULT_USER_AVATAR_PATH = 'User Avatars/'
 
+function escapeRegex(value = '') {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 function normalizeAvatarType(typeHint = '') {
 	const normalized = String(typeHint || '').toLowerCase()
 	// Groups ultimately use character thumbnails, so treat them as avatars.
@@ -38,6 +42,16 @@ function ensureLeadingSlash(value) {
 	if (trimmed.startsWith('//')) return ensureProtocol(trimmed)
 	if (trimmed.startsWith('/')) return trimmed
 	return `/${trimmed}`
+}
+
+function dedupePersonaBase(path, basePath = DEFAULT_USER_AVATAR_PATH) {
+	if (!path) return ''
+	const normalizedBase = (basePath || DEFAULT_USER_AVATAR_PATH).trim().replace(/^\/+|\/+$/g, '')
+	if (!normalizedBase) return ensureLeadingSlash(path)
+	const pattern = new RegExp(`^(?:${escapeRegex(normalizedBase)}\\/)+`, 'i')
+	const withoutLeadingSlash = path.replace(/^\/+/, '')
+	const collapsed = withoutLeadingSlash.replace(pattern, `${normalizedBase}/`)
+	return ensureLeadingSlash(collapsed)
 }
 
 export function isDataUrl(url) {
@@ -77,10 +91,10 @@ function buildPersonaPath(fileId, basePath = DEFAULT_USER_AVATAR_PATH) {
 	const normalizedBase = (basePath || DEFAULT_USER_AVATAR_PATH).trim().replace(/^\/+/, '')
 	if (!normalizedBase) return ensureLeadingSlash(normalizedFile)
 
-	if (normalizedFile.startsWith(normalizedBase)) return ensureLeadingSlash(normalizedFile)
+	if (normalizedFile.startsWith(normalizedBase)) return dedupePersonaBase(normalizedFile, normalizedBase)
 
 	const baseWithSlash = normalizedBase.endsWith('/') ? normalizedBase : `${normalizedBase}/`
-	return ensureLeadingSlash(`${baseWithSlash}${normalizedFile}`)
+	return dedupePersonaBase(`${baseWithSlash}${normalizedFile}`, normalizedBase)
 }
 
 function resolvePersonaAvatarUrl(fileId) {
@@ -89,7 +103,7 @@ function resolvePersonaAvatarUrl(fileId) {
 	if (typeof getPersonaAvatar === 'function') {
 		try {
 			const url = getPersonaAvatar(fileId)
-			if (url) return ensureLeadingSlash(url)
+			if (url) return dedupePersonaBase(url)
 		} catch (error) {
 			console.warn('[AstraProjecta] failed to resolve persona avatar via imported getUserAvatar', error)
 		}
@@ -98,7 +112,7 @@ function resolvePersonaAvatarUrl(fileId) {
 	if (typeof globalThis.getUserAvatar === 'function') {
 		try {
 			const url = globalThis.getUserAvatar(fileId)
-			if (url) return ensureLeadingSlash(url)
+			if (url) return dedupePersonaBase(url)
 		} catch (error) {
 			console.warn('[AstraProjecta] failed to resolve persona avatar via getUserAvatar', error)
 		}
@@ -108,7 +122,7 @@ function resolvePersonaAvatarUrl(fileId) {
 		? globalThis.USER_AVATAR_PATH
 		: DEFAULT_USER_AVATAR_PATH
 
-	return buildPersonaPath(fileId, basePath)
+	return dedupePersonaBase(buildPersonaPath(fileId, basePath), basePath)
 }
 
 function resolveCharacterAvatarUrl(fileId) {
