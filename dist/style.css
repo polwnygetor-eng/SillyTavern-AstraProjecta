@@ -9297,7 +9297,7 @@ body.waifuMode .zoomed_avatar,
 }
 :root {
 	--astra-send-action-size: 32px;
-	--astra-send-action-size-mobile: 40px;
+	--astra-send-action-size-mobile: 36px;
 }
 #leftSendForm,
 #rightSendForm {
@@ -9511,7 +9511,6 @@ body.astra-mobile-layout #send_textarea {
     box-sizing: border-box;
     min-height: var(--astra-send-action-size-mobile);
     max-height: var(--astra-send-action-size-mobile);
-    line-height: 1.8;
     overflow: hidden;
     white-space: wrap;
     text-overflow: ellipsis;
