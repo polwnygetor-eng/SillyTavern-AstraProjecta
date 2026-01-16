@@ -35,7 +35,6 @@ export function createMobileShellRuntime({
 	})
 	const syncMainVisibility = layoutState.syncMainVisibility
 	const documentRef = globalThis.document ?? null
-
 	const getActiveNavTab = () => {
 		if (!sidebarNavStore || typeof sidebarNavStore.getSnapshot !== 'function') {
 			return null

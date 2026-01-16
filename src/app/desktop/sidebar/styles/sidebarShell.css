@@ -261,10 +261,12 @@ body.astra-mobile-layout #sidebarFooter {
 
 @media screen and (max-width: 600px) {
     #wi-holder,
-    #rm_extensions_block .extensions_block {
+    #rm_extensions_block .extensions_block,
+    #completion_prompt_manager_popup #completion_prompt_manager_popup_edit {
         padding: 12px;
         margin: 0;
         height: var(--sidebarContentHeight);
         overflow-y: auto;
+        max-width: 100dvw;
     }
 }

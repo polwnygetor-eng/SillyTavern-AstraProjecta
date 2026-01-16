@@ -291,7 +291,7 @@
 #astra-projecta-react-root,
 #astra-projecta-react-root * {
     border-color: var(--border);
-    outline-color: color-mix(in srgb, var(--ring) 50%, transparent);
+    outline-color: transparent;
 }
 
 body {

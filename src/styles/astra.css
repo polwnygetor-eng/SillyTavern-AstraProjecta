@@ -23,6 +23,7 @@
 @import "../packages/features/ai-settings/right-sidebar/panels/portrait/characterPortrait.css";
 @import "../packages/features/ai-settings/right-sidebar/panels/entity-info/entityInfo.css";
 @import "../packages/features/chat-session/send-form/sendFormToolbar.css";
+@import "../packages/features/chat-session/send-form/more-panel/sendFormMorePanel.css";
 @import "../packages/features/chat-session/message-actions/messageActions.css";
 @import "../app/desktop/sidebar/styles/sidebarShell.css";
 @import "../app/mobile/styles/index.css";

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { isMobile } from '@/app/mobile/utils/device.js'
+import { isMobile } from '@/packages/core/utils/device.js'
 
 export function ActionIconButton({
 	icon,

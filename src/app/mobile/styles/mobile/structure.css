@@ -1,5 +1,5 @@
 /* =============================================================
-   Mobile layout scaffolding
+    Mobile layout scaffolding
    ============================================================= */
 
 @media screen and (max-width: 600px) {
@@ -97,6 +97,13 @@
     body.astra-mobile-layout #mainContentWrapper,
     body.astra-mobile-layout #mainRow {
         border-radius: 0;
+    }
+
+    body.astra-mobile-layout #mainTopBar {
+        background: var(--surface-base);
+    }
+    body.astra-mobile-layout #form_sheld::before {
+        background: var(--surface-base-t50);
     }
 
     body.astra-mobile-layout #sidebarToggleButton {

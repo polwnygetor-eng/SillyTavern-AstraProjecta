@@ -9,11 +9,14 @@ import { createRightSidebarRuntime } from '@/app/desktop/main/index.js'
 import { NAVIGATION_TAB_IDS } from '@/packages/features/navigation/navConfig.js'
 import { CHAT_MANAGER_NAVIGATE_EVENT } from '@/packages/features/chat-management/index.js'
 import { createMobileChatUiController } from '@/app/mobile/ui/mobileChatHeader.js'
+import { createMobileSidebarPanels } from '@/app/mobile/runtime/createMobileSidebarPanels.js'
 import { getHomeRoute, subscribeHomeRouteStore } from '@/packages/features/home/state/homeRouteStore.js'
 import { createMobileHomeIdentity } from '@/packages/features/home/mobileHomeIdentity.js'
 import {
 	initializeSendFormConnectionProfiles,
+	initializeSendFormActions,
 	initializeSendFormContextUsage,
+	initializeSendFormMorePanel,
 } from '@/packages/features/chat-session/index.js'
 import { setHomePrimaryBarHost } from '@/packages/features/home/main/homePrimaryBarHost.js'
 import { initializeMessageActions } from '@/packages/features/chat-session/message-actions/index.js'
@@ -55,6 +58,10 @@ export function createBootstrapRuntime() {
 
 	initializeMessageActions({
 		getContext: helpers.getContext,
+	})
+
+	initializeSendFormActions({
+		document: globalThis.document,
 	})
 
 	const stores = createBootstrapStores()
@@ -209,6 +216,7 @@ function assembleLayout({
 
 	const {
 		getActiveSidebarTab,
+		getSidebarTabContent,
 	} = state
 
 	const {
@@ -229,11 +237,23 @@ function assembleLayout({
 
 	const { rightSidebar, controllers } = rightSidebarRuntime
 
+	initializeSidebarPanels()
+
+	const sidebarTabContent =
+		typeof getSidebarTabContent === 'function' ? getSidebarTabContent() : null
+	const mobileSidebarPanelsDrawer = createMobileSidebarPanels({
+		sidebarTabContent,
+		sidebarHeader: elements.sidebarHeader,
+		sidebarHeaderTitleSlot: elements.sidebarHeaderTitleSlot,
+		isMobileLayoutActive,
+	})
+
 	const mobileChatUi = createMobileChatUiController({
 		document: globalThis.document,
 		primaryBarLeft,
 		rightSidebar,
 		subscribeCharacterDisplay,
+		sidebarPanels: mobileSidebarPanelsDrawer,
 	})
 	const mobileHomeIdentity = createMobileHomeIdentity({
 		document: globalThis.document,
@@ -498,9 +518,9 @@ function assembleLayout({
 
 	document.body.prepend(appWrapper)
 	void initializeSendFormConnectionProfiles({ document: globalThis.document })
+	void initializeSendFormMorePanel({ document: globalThis.document })
 	void initializeSendFormContextUsage({ document: globalThis.document })
 
-	initializeSidebarPanels()
 	setActiveSidebarTab(getActiveSidebarTab(), true)
 
 	updateCharacterDisplay()

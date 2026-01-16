@@ -13,12 +13,14 @@
 }
 
 #nonQRFormItems {
-    gap: 4px;
-    padding: 6px 12px;
+    gap: 0;
+    padding: 8px 10px;
     align-items: center;
 }
 
 #form_sheld {
+    display: flex;
+    flex-direction: column;
     inset-block-end: 0;
     inset-inline: 0;
     margin: unset !important;
@@ -29,6 +31,14 @@
     z-index: 1;
 }
 
+#form_sheld #astraChatSendFormPanel {
+    order: 1;
+}
+
+#form_sheld #send_form {
+    order: 2;
+}
+
 #send_form {
     background-color: var(--surface-base-t50);
     border: 1px solid var(--color-base-t20);
@@ -37,9 +47,12 @@
 }
 
 #send_textarea {
-    font-size: var(--text-sm);
-    line-height: var(--text-sm--line-height);
     height: unset;
+    font-size: var(--mainFontSize);
+}
+
+#send_textarea:placeholder-shown {
+    font-size: var(--text-sm);
 }
 
 #form_sheld {
@@ -472,11 +485,136 @@
 	margin: 8px 0 4px;
 }
 
+:root {
+	--astra-send-action-size: 32px;
+	--astra-send-action-size-mobile: 40px;
+}
+
+#leftSendForm,
+#rightSendForm {
+    padding: 0;
+    gap: 4px;
+}
+
+#leftSendForm > .astra-send-form-action[data-astra-send-action],
+#rightSendForm > .astra-send-form-action[data-astra-send-action] {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--astra-send-action-size);
+	height: var(--astra-send-action-size);
+	margin: 0;
+	padding: 0;
+	opacity: 1;
+}
+
+#leftSendForm .astra-send-form-action i,
+#rightSendForm .astra-send-form-action i {
+	display: none !important;
+}
+
+#leftSendForm .stscript_stop,
+#rightSendForm .stscript_stop {
+	display: none !important;
+}
+
+#rightSendForm {
+    margin-left: 8px;
+}
+
+.astra-send-action__button {
+	width: 100%;
+	height: 100%;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--color-base);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	transition:
+		background-color 150ms ease,
+		color 150ms ease,
+		border-color 150ms ease;
+}
+
+.astra-send-action__button:hover,
+.astra-send-action__button:focus-visible {
+	background: var(--color-base-t10);
+}
+
+.astra-send-action__button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.astra-send-action__button[aria-label="Send"],
+.astra-send-action__button[aria-label="Stop"] {
+    border-radius: 50%;
+    color: var(--popover);
+    background: var(--popover-foreground);
+}
+
+.astra-send-action__icon {
+	width: 18px;
+	height: 18px;
+	pointer-events: none;
+}
+
+.astra-send-action__button--more .astra-send-action__icon {
+	transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#leftSendForm > .astra-send-form-action[data-astra-send-action="astraSendFormMore"] .astra-send-action__icon {
+	transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+#leftSendForm > .astra-send-form-action[data-astra-send-action="astraSendFormMore"][data-astra-expanded="true"] .astra-send-action__icon {
+	transform: rotate(45deg);
+}
+
+#leftSendForm > .astra-send-form-action[data-astra-send-action="astraSendFormMore"] {
+	order: 99;
+}
+
+#leftSendForm > .astra-send-form-action.astra-send-action--hidden,
+#rightSendForm > .astra-send-form-action.astra-send-action--hidden {
+	display: none !important;
+}
+
 @media screen and (max-width: 600px) {
+	#leftSendForm > .astra-send-form-action[data-astra-send-action],
+	#rightSendForm > .astra-send-form-action[data-astra-send-action] {
+		width: var(--astra-send-action-size-mobile);
+		height: var(--astra-send-action-size-mobile);
+	}
+
     #form_sheld {
         display: flex;
         flex-direction: column;
-        gap: var(--space-2);
+        gap: 0;
+        left: 0;
+        width: 100dvw;
+        padding: 12px;
+        padding-bottom: calc(12px + var(--safe-bottom));
+        position: sticky;
+        isolation: isolate;
+        background: transparent;
+        border-top: none;
+    }
+
+    /* iOS Safari leaves a left gap at 100dvw;
+    paint the mobile backdrop on a wider pseudo so content layout stays untouched. */
+    #form_sheld::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        left: 50%;
+        width: 120dvw; /* go wider than the viewport */
+        transform: translateX(-50%);
+        border-top: 1px solid var(--border-color-base);
+        z-index: -1;
+        pointer-events: none;
     }
 
     #form_sheld #send_form {
@@ -494,4 +632,117 @@
     #form_sheld .astra-chat-search-trigger__label {
         display: none;
     }
+
+    #send_form,
+    body.no-blur #send_form {
+        background-color: transparent !important;
+        border: none;
+        border-radius: 0;
+        backdrop-filter: none;
+    }
+
+    #send_form {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+    }
+
+    #send_form #nonQRFormItems {
+        order: 1;
+    }
+
+    #send_form #astraSendFormMoreSection {
+        order: 2;
+    }
+
+    #send_textarea {
+        height: unset;
+        font-size: var(--mainFontSize);
+        border-top: unset;
+        clip-path: unset;
+        background: var(--color-base-t5);
+        border-radius: 20px;
+        padding: 6px 20px;
+        min-height: 36px;
+        max-height: 50dvh;
+        display: flex;
+        align-items: center;
+    }
+
+    #nonQRFormItems {
+        display: flex;
+        padding: 0;
+        align-items: stretch;
+    }
+
+    .astra-send-action__button {
+        border-radius: var(--radius-full);
+    }
+    .astra-send-action__button:hover {
+        background: transparent;
+    }
+}
+
+#leftSendFormToggle {
+    display: none;
+}
+
+body.astra-mobile-layout #leftSendForm {
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+    transition: max-width 280ms ease;
+}
+
+body.astra-mobile-layout #leftSendFormToggle {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    flex: 0 0 auto;
+    max-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: max-width 280ms ease;
+}
+
+body.astra-mobile-layout #leftSendFormToggle .astra-send-form-toggle__button {
+    width: var(--astra-send-action-size-mobile);
+    height: var(--astra-send-action-size-mobile);
+}
+
+body.astra-mobile-layout #send_textarea {
+    box-sizing: border-box;
+    min-height: var(--astra-send-action-size-mobile);
+    max-height: var(--astra-send-action-size-mobile);
+    line-height: 1.8;
+    overflow: hidden;
+    white-space: wrap;
+    text-overflow: ellipsis;
+}
+
+body.astra-mobile-layout.astra-layout-input #send_textarea {
+    max-height: 20vh;
+    max-height: 20dvh;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    text-overflow: clip;
+}
+
+body.astra-mobile-layout.astra-layout-input #leftSendForm {
+    max-width: 0;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-6px);
+}
+
+body.astra-mobile-layout.astra-layout-input #leftSendFormToggle {
+    max-width: var(--astra-send-action-size-mobile);
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
 }

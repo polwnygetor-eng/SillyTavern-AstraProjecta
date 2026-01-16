@@ -76,7 +76,7 @@
 
     * {
         @apply border-border;
-        outline-color: color-mix(in srgb, var(--ring) 50%, transparent);
+        outline-color: transparent !important;
     }
 
     button:not(:disabled),
@@ -101,6 +101,10 @@
     img,
     video {
         max-width: revert;
+    }
+
+    textarea {
+        resize: none !important; /* Hides the bottom-right resize handle and prevents resizing */
     }
 
     #astra-projecta-react-root img,

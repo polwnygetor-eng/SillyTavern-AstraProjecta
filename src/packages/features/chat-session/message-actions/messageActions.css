@@ -76,6 +76,9 @@
     height: 32px;
     padding: 0;
 }
+.astra-messageHeader__actionBtn:hover {
+    background-color: var(--color-base-t10);
+}
 .astra-messageHeader__actionBtn[disabled] {
     pointer-events: none;
     opacity: 1;
@@ -247,8 +250,8 @@ body.no-tokenCount .astra-messageMeta__token {
 .astra-messageActions__rightDefault .astra-messageActions__swipeHost { order: 4; }
 
 .astra-messageActions__rightDefault svg {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     stroke-width: 2.5;
 }
 
@@ -331,6 +334,10 @@ body.no-tokenCount .astra-messageMeta__token {
 }
 
 .astra-messageActions__rightEdit {
+    display: none;
+}
+
+.astra-messageActions[data-astra-editing="true"] .astra-messageMeta {
     display: none;
 }
 

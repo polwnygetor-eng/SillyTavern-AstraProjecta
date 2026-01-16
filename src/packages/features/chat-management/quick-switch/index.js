@@ -12,7 +12,7 @@ import {
     openGroupById as openGroupByIdImported,
 } from '../../../../../../../../group-chats.js';
 
-import { getCompositeAvatar } from '@/packages/ui-kit/dom/components/index.js'
+import { getCompositeAvatar } from '@/packages/ui-kit/dom/components/index.js';
 
 export const CHAT_MANAGER_NAVIGATE_EVENT = 'astra:chat-manager-navigate';
 
@@ -50,16 +50,25 @@ export function mountQuickSwitch({ container, openGroupById, openChatById } = {}
     }
 
     let afterNavigate = null;
+    let refreshToken = 0;
 
     async function refresh() {
+        const runId = ++refreshToken;
         // Renders the switcher content based on the latest characters/groups.
-        root.replaceChildren();
         const pool = collectCandidates();
 
         // Avoid unnecessary image work when nothing to show yet.
-        if (!pool.length) return;
+        if (!pool.length) {
+            if (runId === refreshToken) {
+                root.replaceChildren();
+            }
+            return;
+        }
 
         const avatars = await Promise.all(pool.map(e => getCompositeAvatar(e)));
+        if (runId !== refreshToken) return;
+
+        root.replaceChildren();
         let isNavigating = false;
 
         pool.forEach((ent, i) => {

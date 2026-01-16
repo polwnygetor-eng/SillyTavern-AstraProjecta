@@ -1,5 +1,4 @@
 import { makeHeadingNode } from './makeHeadingNode.js'
-import { attachSwipeHandlers } from '../utils/swipeHandlers.js'
 
 /**
  * Creates a swipeable secondary tab component with an optional, shared title slot.
@@ -14,6 +13,7 @@ function createSecondaryTabs(items, options = {}) {
 		externalTitleSlot,
 		idPrefix = 'tabs',
 		titleSlotGuard,
+		mirrorTitleSlots = [],
 	} = options
 
 	const root = document.createElement('div')
@@ -105,9 +105,21 @@ function createSecondaryTabs(items, options = {}) {
 	function updateHeading(id) {
 		const targetSlot = externalTitleSlot || titleSlot
 		if (!targetSlot) return
-		if (!shouldUpdateExternalSlot(targetSlot, id)) return
-		targetSlot.replaceChildren(makeHeadingNode(resolveHeadingInput(id)))
-		targetSlot.dataset.activeTabId = id
+		const headingNode = makeHeadingNode(resolveHeadingInput(id))
+		if (shouldUpdateExternalSlot(targetSlot, id)) {
+			targetSlot.replaceChildren(headingNode.cloneNode(true))
+			targetSlot.dataset.activeTabId = id
+		}
+
+		const mirrors = Array.isArray(mirrorTitleSlots) ? mirrorTitleSlots : [mirrorTitleSlots]
+		mirrors
+			.filter(Boolean)
+			.forEach(slot => {
+				if (!(slot instanceof HTMLElement)) return
+				const node = headingNode.cloneNode(true)
+				slot.replaceChildren(node)
+				slot.dataset.activeTabId = id
+			})
 	}
 
 	function moveSliderTo(id) {
@@ -155,8 +167,28 @@ function createSecondaryTabs(items, options = {}) {
 	const resizeObserver = new ResizeObserver(() => moveSliderTo(active))
 	resizeObserver.observe(tabs)
 
-	attachSwipeHandlers(root, { onLeft: next, onRight: prev })
-	return { root, titleSlot, tabs, panels, setActive, next, prev, updateCurrentHeading }
+	const api = {
+		root,
+		titleSlot,
+		tabs,
+		panels,
+		setActive,
+		next,
+		prev,
+		updateCurrentHeading,
+		addMirrorTitleSlot: slot => {
+			if (!slot) return
+			if (Array.isArray(mirrorTitleSlots)) {
+				if (!mirrorTitleSlots.includes(slot)) mirrorTitleSlots.push(slot)
+			}
+			updateHeading(active)
+		},
+	}
+
+	// Expose API on the root for consumers that discover tabs after creation (e.g., mobile drawers).
+	root.__astraSecondaryTabsApi = api
+
+	return api
 }
 
 export { createSecondaryTabs }

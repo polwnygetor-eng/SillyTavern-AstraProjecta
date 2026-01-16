@@ -7,7 +7,6 @@ import * as __WEBPACK_EXTERNAL_MODULE__dragdrop_js_b6e1e677__ from "../../../../
 import * as __WEBPACK_EXTERNAL_MODULE__script_js_588e7203__ from "../../../../../script.js";
 import * as __WEBPACK_EXTERNAL_MODULE__group_chats_js_678c16bd__ from "../../../../group-chats.js";
 import * as __WEBPACK_EXTERNAL_MODULE__power_user_js_3c7cfb8b__ from "../../../../power-user.js";
-import * as __WEBPACK_EXTERNAL_MODULE__script_js_079dbbf2__ from "../../../../../../script.js";
 import * as __WEBPACK_EXTERNAL_MODULE__slash_commands_SlashCommandScope_js_c2728187__ from "../../../../slash-commands/SlashCommandScope.js";
 import * as __WEBPACK_EXTERNAL_MODULE__slash_commands_SlashCommandAbortController_js_b0becef7__ from "../../../../slash-commands/SlashCommandAbortController.js";
 import * as __WEBPACK_EXTERNAL_MODULE__slash_commands_SlashCommandDebugController_js_ce3e571f__ from "../../../../slash-commands/SlashCommandDebugController.js";
@@ -3401,9 +3400,31 @@ function cloneLucideIconElement(icon, options) {
   return element ? element.cloneNode(true) : null;
 }
 
-;// ./src/app/mobile/utils/device.js
+;// ./src/packages/st-surfaces/backgrounds/portedDrawer.js
+/**
+ * Bridge for the SillyTavern Backgrounds drawer.
+ * Ports the legacy drawer into a provided host element so products
+ * (desktop/mobile) can choose where it lives (right sidebar, overlay, etc.).
+ */
+function portBackgroundDrawer() {
+  let {
+    portDrawerInto,
+    host,
+    fallbackHost
+  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  if (typeof portDrawerInto !== 'function') return null;
+  const targetHost = host !== null && host !== void 0 ? host : fallbackHost;
+  if (!targetHost) return null;
+  return portDrawerInto('Backgrounds', targetHost);
+}
+;// ./src/packages/core/utils/device.js
 const MOBILE_MEDIA_QUERY = '(max-width: 600px)';
 let mediaQueryList = null;
+
+/**
+ * Shared mobile media query helper.
+ * Returns a singleton MediaQueryList so callers can reuse listeners.
+ */
 function getMobileMediaQuery() {
   if (!mediaQueryList && typeof window !== 'undefined') {
     mediaQueryList = window.matchMedia(MOBILE_MEDIA_QUERY);
@@ -3415,9 +3436,139 @@ function isMobile() {
   return mql ? mql.matches : false;
 }
 
-;// ./src/packages/features/ai-settings/panel/aiSettingsPanel.js
+;// ./src/packages/st-surfaces/ai-settings/completionPopupRelocator.js
 
+const DEFAULT_POPUP_SELECTOR = '#completion_prompt_manager_popup';
+const DEFAULT_DESKTOP_HOST_SELECTOR = '#mainContentWrapper';
+const DEFAULT_MOBILE_ROOT_SELECTOR = '#tabs-ai--root';
+const DEFAULT_MOBILE_PANELS_SELECTOR = '#tabs-ai--panels';
+function resolveTarget(target, fallback, documentRef) {
+  if (typeof target === 'function') {
+    try {
+      const resolved = target({
+        document: documentRef
+      });
+      if (resolved) return resolved;
+    } catch (_unused) {
+      // no-op
+    }
+  }
+  if (target && typeof target === 'object' && target.nodeType === 1) return target;
+  if (typeof target === 'string' && documentRef !== null && documentRef !== void 0 && documentRef.querySelector) return documentRef.querySelector(target);
+  return typeof fallback === 'function' ? fallback() : null;
+}
 
+/**
+ * Relocate the completion prompt popup based on viewport.
+ * - Desktop: append to the configured desktop host (defaults to #mainContentWrapper).
+ * - Mobile: append under the configured mobile root (defaults to #tabs-ai--root, after panels when present).
+ * Returns a disposable controller.
+ */
+function createCompletionPopupMover() {
+  var _doc$defaultView;
+  let {
+    tabsRoot,
+    popupHost,
+    desktopHost,
+    mobileHost,
+    panelsHost,
+    popupSelector = DEFAULT_POPUP_SELECTOR,
+    desktopHostSelector = DEFAULT_DESKTOP_HOST_SELECTOR,
+    mobileRootSelector = DEFAULT_MOBILE_ROOT_SELECTOR,
+    mobilePanelsSelector = DEFAULT_MOBILE_PANELS_SELECTOR,
+    mediaQueryList,
+    getMediaQuery = getMobileMediaQuery,
+    mobileMediaQuery = MOBILE_MEDIA_QUERY,
+    documentRef = typeof document !== 'undefined' ? document : null
+  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  const doc = documentRef !== null && documentRef !== void 0 ? documentRef : null;
+  const win = (_doc$defaultView = doc === null || doc === void 0 ? void 0 : doc.defaultView) !== null && _doc$defaultView !== void 0 ? _doc$defaultView : typeof window !== 'undefined' ? window : null;
+  const tabsRootEl = tabsRoot !== null && tabsRoot !== void 0 ? tabsRoot : null;
+  if (tabsRootEl && !tabsRootEl.id && typeof mobileRootSelector === 'string' && mobileRootSelector.startsWith('#')) {
+    tabsRootEl.id = mobileRootSelector.slice(1);
+  }
+  const media = mediaQueryList || (typeof getMediaQuery === 'function' ? getMediaQuery() : null) || (win !== null && win !== void 0 && win.matchMedia ? win.matchMedia(mobileMediaQuery) : null);
+  let disposed = false;
+  let observer = null;
+  const getPopup = () => resolveTarget(popupHost, () => doc === null || doc === void 0 ? void 0 : doc.querySelector(popupSelector), doc);
+  const getDesktopHost = () => resolveTarget(desktopHost, () => doc === null || doc === void 0 ? void 0 : doc.querySelector(desktopHostSelector), doc);
+  const getMobileRoot = () => resolveTarget(mobileHost || tabsRootEl, () => (doc === null || doc === void 0 ? void 0 : doc.querySelector(mobileRootSelector)) || tabsRootEl, doc);
+  const getPanels = () => resolveTarget(panelsHost, () => doc === null || doc === void 0 ? void 0 : doc.querySelector(mobilePanelsSelector), doc);
+  const placeForDesktop = () => {
+    const popup = getPopup();
+    const main = getDesktopHost();
+    if (!popup || !main) return;
+    if (popup.parentElement !== main) {
+      main.appendChild(popup);
+    }
+  };
+  const placeForMobile = () => {
+    const popup = getPopup();
+    const root = getMobileRoot();
+    if (!popup || !root) return;
+    const panels = getPanels();
+    if (panels && panels.parentElement === root) {
+      if (panels.nextSibling) {
+        if (popup !== panels.nextSibling) {
+          root.insertBefore(popup, panels.nextSibling);
+        }
+      } else {
+        root.appendChild(popup);
+      }
+    } else if (popup.parentElement !== root) {
+      root.appendChild(popup);
+    }
+  };
+  const reposition = () => {
+    if (disposed) return;
+    if (media !== null && media !== void 0 && media.matches) placeForMobile();else placeForDesktop();
+  };
+  try {
+    var _media$addEventListen;
+    media === null || media === void 0 || (_media$addEventListen = media.addEventListener) === null || _media$addEventListen === void 0 || _media$addEventListen.call(media, 'change', reposition);
+  } catch (_) {}
+  if (win !== null && win !== void 0 && win.addEventListener) {
+    win.addEventListener('orientationchange', reposition);
+  }
+  const watchedSelectors = [popupSelector, desktopHostSelector, mobileRootSelector, mobilePanelsSelector].filter(Boolean);
+  if (doc !== null && doc !== void 0 && doc.body && typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver(mutations => {
+      for (const m of mutations) {
+        if (m.type !== 'childList') continue;
+        const added = [...m.addedNodes].filter(n => n && n.nodeType === 1);
+        const relevant = added.some(node => {
+          if (typeof node.matches === 'function' && watchedSelectors.some(sel => node.matches(sel))) return true;
+          if (typeof node.querySelector === 'function' && watchedSelectors.some(sel => node.querySelector(sel))) return true;
+          return false;
+        });
+        if (relevant) {
+          reposition();
+          break;
+        }
+      }
+    });
+    observer.observe(doc.body, {
+      childList: true,
+      subtree: true
+    });
+  }
+  reposition();
+  return {
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      try {
+        var _media$removeEventLis;
+        media === null || media === void 0 || (_media$removeEventLis = media.removeEventListener) === null || _media$removeEventLis === void 0 || _media$removeEventLis.call(media, 'change', reposition);
+      } catch (_) {}
+      if (win !== null && win !== void 0 && win.removeEventListener) {
+        win.removeEventListener('orientationchange', reposition);
+      }
+      if (observer) observer.disconnect();
+    }
+  };
+}
+;// ./src/packages/st-surfaces/ai-settings/portedDrawers.js
 const DRAWER_MAPPINGS = [{
   id: 'left-nav-panel',
   title: 'Config',
@@ -3434,203 +3585,11 @@ const DRAWER_MAPPINGS = [{
   heading: 'AI Response Formatting',
   icon: 'type'
 }];
-let activeCompletionPopupMover = null;
-function teardownCompletionPopupMover() {
-  if (activeCompletionPopupMover && typeof activeCompletionPopupMover.dispose === 'function') {
-    try {
-      activeCompletionPopupMover.dispose();
-    } catch (_) {}
-  }
-  activeCompletionPopupMover = null;
-}
 
 /**
- * Render the AI Settings panel using pre-ported drawer items.
- * Keeps the original tab headings and external title slot behavior.
- * @param {HTMLElement} container - Target panel container in the sidebar.
- * @param {object} deps - Injected dependencies for testability and maintenance.
- * @param {function} deps.createSecondaryTabs - Tab factory.
- * @param {HTMLElement} deps.sidebarHeader - Header node for external title slot.
- * @param {HTMLElement} [deps.sidebarHeaderTitleSlot] - Optional dedicated title slot inside the header.
- * @param {Array<{id:string,title:string,content:HTMLElement}>} [deps.portedDrawerItems] - Prepared drawers.
- * @returns {{ tabsApi: any }}
+ * Port configured ST drawers into staging containers for Astra tabs.
+ * Returns an array suitable for createSecondaryTabs.
  */
-function renderAiSettings(container, deps) {
-  const {
-    createSecondaryTabs,
-    sidebarHeader,
-    sidebarHeaderTitleSlot,
-    portedDrawerItems = []
-  } = deps || {};
-
-  // Reset panel content to ensure idempotent render calls
-  container.innerHTML = '';
-
-  // Tear down any previous movers to avoid duplicate listeners on re-renders
-  teardownCompletionPopupMover();
-
-  /**
-   * Relocate #completion_prompt_manager_popup based on viewport.
-   * - Desktop (default): append to <main id="mainContentWrapper"> as the last child.
-   * - Mobile (max-width: 600px): insert under <div id="tabs-ai--root"> as a sibling
-   *   AFTER <div id="tabs-ai--panels">.
-   * The logic is resilient to late-mounted nodes via MutationObserver and reacts to
-   * viewport changes via matchMedia and orientationchange.
-   */
-  function setupCompletionPopupRelocation(tabsRootEl) {
-    var _getMobileMediaQuery;
-    // Ensure #tabs-ai--root id is present for targeting on mobile
-    if (tabsRootEl && !tabsRootEl.id) {
-      tabsRootEl.id = 'tabs-ai--root';
-    }
-    const CTRL = {
-      media: (_getMobileMediaQuery = getMobileMediaQuery()) !== null && _getMobileMediaQuery !== void 0 ? _getMobileMediaQuery : window.matchMedia(MOBILE_MEDIA_QUERY),
-      observer: null,
-      disposed: false,
-      dispose() {
-        if (this.disposed) return;
-        this.disposed = true;
-        try {
-          this.media.removeEventListener('change', reposition);
-        } catch (_) {}
-        window.removeEventListener('orientationchange', reposition);
-        this.observer && this.observer.disconnect();
-      }
-    };
-    const getPopup = () => document.getElementById('completion_prompt_manager_popup');
-    const getMain = () => document.getElementById('mainContentWrapper');
-    const getAiRoot = () => document.querySelector('#tabs-ai--root') || tabsRootEl || null;
-    const getPanels = () => document.querySelector('#tabs-ai--panels');
-    function placeForDesktop() {
-      const popup = getPopup();
-      const main = getMain();
-      if (!popup || !main) return;
-      if (popup.parentElement !== main) {
-        main.appendChild(popup); // as the last child
-      }
-    }
-    function placeForMobile() {
-      const popup = getPopup();
-      const root = getAiRoot();
-      if (!popup || !root) return;
-
-      // Ensure popup lives directly under #tabs-ai--root and after #tabs-ai--panels when available
-      const panels = getPanels();
-      if (panels && panels.parentElement === root) {
-        // Insert AFTER panels
-        if (panels.nextSibling) {
-          if (popup !== panels.nextSibling) {
-            root.insertBefore(popup, panels.nextSibling);
-          }
-        } else {
-          root.appendChild(popup);
-        }
-      } else {
-        // Fallback: just append under root; observer will fix order once panels appear
-        if (popup.parentElement !== root) {
-          root.appendChild(popup);
-        }
-      }
-    }
-    function reposition() {
-      if (CTRL.disposed) return;
-      if (CTRL.media.matches) {
-        placeForMobile();
-      } else {
-        placeForDesktop();
-      }
-    }
-
-    // React to viewport changes
-    try {
-      CTRL.media.addEventListener('change', reposition);
-    } catch (_) {}
-    window.addEventListener('orientationchange', reposition);
-
-    // Observe DOM mutations to handle late-mounted nodes
-    CTRL.observer = new MutationObserver(mutations => {
-      for (const m of mutations) {
-        if (m.type !== 'childList') continue;
-        // If any relevant node appears, attempt to reposition once
-        const added = [...m.addedNodes].filter(n => n && n.nodeType === 1);
-        if (added.some(n => n.id === 'completion_prompt_manager_popup' || n.id === 'mainContentWrapper' || n.id === 'tabs-ai--root' || n.id === 'tabs-ai--panels' || typeof n.querySelector === 'function' && n.querySelector('#completion_prompt_manager_popup, #mainContentWrapper, #tabs-ai--root, #tabs-ai--panels'))) {
-          reposition();
-          break;
-        }
-      }
-    });
-    CTRL.observer.observe(document.body, {
-      childList: true,
-      subtree: true
-    });
-
-    // Initial placement
-    reposition();
-    return CTRL;
-  }
-
-  // Build tabs only when prepared drawers are available
-  if (Array.isArray(portedDrawerItems) && portedDrawerItems.length > 0) {
-    // Prefer centralized metadata from portedDrawerItems; fall back to known defaults
-    const DEFAULTS = {
-      'left-nav-panel': {
-        icon: 'sliders-horizontal',
-        label: 'AI Response Configuration'
-      },
-      'rm_api_block': {
-        icon: 'plug-2',
-        label: 'API Connections'
-      },
-      'AdvancedFormatting': {
-        icon: 'type',
-        label: 'AI Response Formatting'
-      }
-    };
-    const AI_HEADINGS = Object.fromEntries(portedDrawerItems.map(item => {
-      const base = DEFAULTS[item.id] || {};
-      const iconName = item.icon || base.icon;
-      return [item.id, {
-        icon: iconName ? getLucideIconMarkup(iconName) : undefined,
-        label: item.heading || base.label || item.title || item.id
-      }];
-    }));
-
-    // Create secondary tabs and link title updates to the main sidebar header
-    const tabs = createSecondaryTabs(portedDrawerItems, {
-      headings: AI_HEADINGS,
-      externalTitleSlot: sidebarHeaderTitleSlot || sidebarHeader,
-      idPrefix: 'tabs-ai',
-      // e.g. #tabs-ai--left-nav-panel
-      titleSlotGuard: 'ai-settings'
-    });
-
-    // Match original layout expectations
-    tabs.root.style.flexGrow = '1';
-    tabs.root.style.overflowY = 'auto';
-
-    // Mount into the panel container
-    container.appendChild(tabs.root);
-
-    // Install the relocator (works even if popup/root/panels are not present yet)
-    activeCompletionPopupMover = setupCompletionPopupRelocation(tabs.root);
-
-    // Return a compatible API for upstream heading syncing
-    return {
-      tabsApi: tabs,
-      dispose: teardownCompletionPopupMover
-    };
-  }
-
-  // Fallback when drawers are not yet ready
-  container.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Could not load AI settings content.</div>';
-
-  // Even without tabs, install relocator so mobile placement works once tabs mount later
-  activeCompletionPopupMover = setupCompletionPopupRelocation(null);
-  return {
-    tabsApi: null,
-    dispose: teardownCompletionPopupMover
-  };
-}
 function preparePortedDrawers() {
   let {
     portDrawerInto,
@@ -3653,16 +3612,90 @@ function preparePortedDrawers() {
   });
   return tabItems;
 }
-function portBackgroundDrawer() {
-  let {
-    portDrawerInto,
-    host,
-    fallbackHost
-  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
-  if (typeof portDrawerInto !== 'function') return null;
-  const targetHost = host !== null && host !== void 0 ? host : fallbackHost;
-  if (!targetHost) return null;
-  return portDrawerInto('Backgrounds', targetHost);
+;// ./src/packages/st-surfaces/ai-settings/aiSettingsPanel.js
+function aiSettingsPanel_ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function aiSettingsPanel_objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? aiSettingsPanel_ownKeys(Object(t), !0).forEach(function (r) { aiSettingsPanel_defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : aiSettingsPanel_ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
+function aiSettingsPanel_defineProperty(e, r, t) { return (r = aiSettingsPanel_toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
+function aiSettingsPanel_toPropertyKey(t) { var i = aiSettingsPanel_toPrimitive(t, "string"); return "symbol" == typeof i ? i : i + ""; }
+function aiSettingsPanel_toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+
+
+
+
+let activeCompletionPopupMover = null;
+function teardownCompletionPopupMover() {
+  if (activeCompletionPopupMover && typeof activeCompletionPopupMover.dispose === 'function') {
+    try {
+      activeCompletionPopupMover.dispose();
+    } catch (_) {}
+  }
+  activeCompletionPopupMover = null;
+}
+
+/**
+ * Render the AI Settings panel using pre-ported drawer items.
+ * Keeps the original tab headings and external title slot behavior.
+ */
+function renderAiSettings(container, deps) {
+  var _completionPopupOptio2;
+  const {
+    createSecondaryTabs,
+    sidebarHeader,
+    sidebarHeaderTitleSlot,
+    portedDrawerItems = [],
+    completionPopupOptions = {}
+  } = deps || {};
+  container.innerHTML = '';
+  teardownCompletionPopupMover();
+  if (Array.isArray(portedDrawerItems) && portedDrawerItems.length > 0) {
+    var _completionPopupOptio;
+    const DEFAULTS = {
+      'left-nav-panel': {
+        icon: 'sliders-horizontal',
+        label: 'AI Response Configuration'
+      },
+      'rm_api_block': {
+        icon: 'plug-2',
+        label: 'API Connections'
+      },
+      'AdvancedFormatting': {
+        icon: 'type',
+        label: 'AI Response Formatting'
+      }
+    };
+    const AI_HEADINGS = Object.fromEntries(portedDrawerItems.map(item => {
+      const base = DEFAULTS[item.id] || {};
+      const iconName = item.icon || base.icon;
+      return [item.id, {
+        icon: iconName ? getLucideIconMarkup(iconName) : undefined,
+        label: item.heading || base.label || item.title || item.id
+      }];
+    }));
+    const tabs = createSecondaryTabs(portedDrawerItems, {
+      headings: AI_HEADINGS,
+      externalTitleSlot: sidebarHeaderTitleSlot || sidebarHeader,
+      idPrefix: 'tabs-ai',
+      titleSlotGuard: 'ai-settings'
+    });
+    tabs.root.style.flexGrow = '1';
+    tabs.root.style.overflowY = 'auto';
+    container.appendChild(tabs.root);
+    activeCompletionPopupMover = createCompletionPopupMover(aiSettingsPanel_objectSpread(aiSettingsPanel_objectSpread({}, completionPopupOptions), {}, {
+      tabsRoot: (_completionPopupOptio = completionPopupOptions === null || completionPopupOptions === void 0 ? void 0 : completionPopupOptions.tabsRoot) !== null && _completionPopupOptio !== void 0 ? _completionPopupOptio : tabs.root
+    }));
+    return {
+      tabsApi: tabs,
+      dispose: teardownCompletionPopupMover
+    };
+  }
+  container.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Could not load AI settings content.</div>';
+  activeCompletionPopupMover = createCompletionPopupMover(aiSettingsPanel_objectSpread(aiSettingsPanel_objectSpread({}, completionPopupOptions), {}, {
+    tabsRoot: (_completionPopupOptio2 = completionPopupOptions === null || completionPopupOptions === void 0 ? void 0 : completionPopupOptions.tabsRoot) !== null && _completionPopupOptio2 !== void 0 ? _completionPopupOptio2 : null
+  }));
+  return {
+    tabsApi: null,
+    dispose: teardownCompletionPopupMover
+  };
 }
 function aiSettingsPanel_hydrateAiSettingsTab() {
   let {
@@ -3674,7 +3707,8 @@ function aiSettingsPanel_hydrateAiSettingsTab() {
     portDrawerInto,
     backgroundDrawerHost,
     backgroundPanelFallback,
-    mappings = DRAWER_MAPPINGS
+    mappings = DRAWER_MAPPINGS,
+    completionPopupOptions
   } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
   const portedDrawerItems = preparePortedDrawers({
     portDrawerInto,
@@ -3698,7 +3732,8 @@ function aiSettingsPanel_hydrateAiSettingsTab() {
       sidebarHeader,
       sidebarHeaderTitleSlot,
       sidebarHeaderActions,
-      portedDrawerItems
+      portedDrawerItems,
+      completionPopupOptions
     });
     return {
       tabsApi,
@@ -3712,6 +3747,10 @@ function aiSettingsPanel_hydrateAiSettingsTab() {
     dispose: teardownCompletionPopupMover
   };
 }
+
+;// ./src/packages/st-surfaces/ai-settings/index.js
+
+
 ;// ./src/packages/features/ai-settings/right-sidebar/state/loreState.js
 
 
@@ -3850,20 +3889,23 @@ function swipeHandlers_isMobile() {
 /**
  * Attaches swipe and wheel handlers to an element for horizontal navigation, optimized for mobile.
  * @param {HTMLElement} el
- * @param {{ onLeft?: function, onRight?: function }} param1
+ * @param {{ onLeft?: function, onRight?: function, shouldStart?: function(Event): boolean }} param1
  */
-function attachSwipeHandlers(el, _ref) {
+function attachSwipeHandlers(el) {
   let {
     onLeft,
-    onRight
-  } = _ref;
+    onRight,
+    shouldStart
+  } = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
   let startX = 0;
   let startY = 0;
   let dragging = false;
   const threshold = 30;
   const wheelDeltaX = 25;
+  const canStart = shouldStart !== null && shouldStart !== void 0 ? shouldStart : defaultShouldStart;
   el.addEventListener('touchstart', e => {
     if (!swipeHandlers_isMobile()) return;
+    if (!canStart(e)) return;
     const t = e.touches[0];
     startX = t.clientX;
     startY = t.clientY;
@@ -3888,6 +3930,7 @@ function attachSwipeHandlers(el, _ref) {
   });
   el.addEventListener('mousedown', e => {
     if (e.button !== 0 || !swipeHandlers_isMobile()) return;
+    if (!canStart(e)) return;
     startX = e.clientX;
     startY = e.clientY;
     dragging = true;
@@ -3906,12 +3949,31 @@ function attachSwipeHandlers(el, _ref) {
   });
   el.addEventListener('wheel', e => {
     if (!swipeHandlers_isMobile()) return;
+    if (!canStart(e)) return;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > wheelDeltaX) {
       e.deltaX > 0 ? onLeft === null || onLeft === void 0 ? void 0 : onLeft() : onRight === null || onRight === void 0 ? void 0 : onRight();
     }
   }, {
     passive: true
   });
+}
+function defaultShouldStart(e) {
+  const path = typeof (e === null || e === void 0 ? void 0 : e.composedPath) === 'function' ? e.composedPath() : [e === null || e === void 0 ? void 0 : e.target];
+  for (const node of path) {
+    const el = node && node.nodeType === Node.ELEMENT_NODE ? node : node === null || node === void 0 ? void 0 : node.parentElement;
+    if (!el) continue;
+    if (el.closest('[data-swipe-exempt]')) return false;
+    if (isInteractive(el)) return false;
+  }
+  return true;
+}
+function isInteractive(el) {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.matches('input, textarea, select, option, button, label, a')) return true;
+  if (el.matches('[role="slider"], [role="button"], [role="option"], [role="tab"], [role="textbox"]')) return true;
+  if (el.matches('[contenteditable], [contenteditable="true"], [contenteditable="plaintext-only"]')) return true;
+  if (el.matches('details, summary')) return true;
+  return false;
 }
 
 ;// ./src/packages/ui-kit/dom/components/accentTabs.js
@@ -4080,7 +4142,6 @@ function createAccentTabs(items) {
 ;// ./src/packages/ui-kit/dom/components/secondaryTabs.js
 
 
-
 /**
  * Creates a swipeable secondary tab component with an optional, shared title slot.
  * @param {Array<{id: string, title: string, content: Node}>} items
@@ -4094,7 +4155,8 @@ function createSecondaryTabs(items) {
     renderHeading,
     externalTitleSlot,
     idPrefix = 'tabs',
-    titleSlotGuard
+    titleSlotGuard,
+    mirrorTitleSlots = []
   } = options;
   const root = document.createElement('div');
   const titleSlot = externalTitleSlot ? null : document.createElement('div');
@@ -4171,9 +4233,18 @@ function createSecondaryTabs(items) {
   function updateHeading(id) {
     const targetSlot = externalTitleSlot || titleSlot;
     if (!targetSlot) return;
-    if (!shouldUpdateExternalSlot(targetSlot, id)) return;
-    targetSlot.replaceChildren(makeHeadingNode(resolveHeadingInput(id)));
-    targetSlot.dataset.activeTabId = id;
+    const headingNode = makeHeadingNode(resolveHeadingInput(id));
+    if (shouldUpdateExternalSlot(targetSlot, id)) {
+      targetSlot.replaceChildren(headingNode.cloneNode(true));
+      targetSlot.dataset.activeTabId = id;
+    }
+    const mirrors = Array.isArray(mirrorTitleSlots) ? mirrorTitleSlots : [mirrorTitleSlots];
+    mirrors.filter(Boolean).forEach(slot => {
+      if (!(slot instanceof HTMLElement)) return;
+      const node = headingNode.cloneNode(true);
+      slot.replaceChildren(node);
+      slot.dataset.activeTabId = id;
+    });
   }
   function moveSliderTo(id) {
     if (!slider) return;
@@ -4224,11 +4295,7 @@ function createSecondaryTabs(items) {
   requestAnimationFrame(() => moveSliderTo(active));
   const resizeObserver = new ResizeObserver(() => moveSliderTo(active));
   resizeObserver.observe(tabs);
-  attachSwipeHandlers(root, {
-    onLeft: next,
-    onRight: prev
-  });
-  return {
+  const api = {
     root,
     titleSlot,
     tabs,
@@ -4236,8 +4303,19 @@ function createSecondaryTabs(items) {
     setActive,
     next,
     prev,
-    updateCurrentHeading
+    updateCurrentHeading,
+    addMirrorTitleSlot: slot => {
+      if (!slot) return;
+      if (Array.isArray(mirrorTitleSlots)) {
+        if (!mirrorTitleSlots.includes(slot)) mirrorTitleSlots.push(slot);
+      }
+      updateHeading(active);
+    }
   };
+
+  // Expose API on the root for consumers that discover tabs after creation (e.g., mobile drawers).
+  root.__astraSecondaryTabsApi = api;
+  return api;
 }
 
 ;// ./src/packages/core/adapters/groupAvatarComposite.js
@@ -32582,6 +32660,7 @@ function createRightSidebarRuntime(_ref) {
 
 
 
+
 ;// ./src/packages/core/bootstrap/stores.js
 function stores_ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 function stores_objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? stores_ownKeys(Object(t), !0).forEach(function (r) { stores_defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : stores_ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
@@ -32605,7 +32684,7 @@ var external_script_js_x = (y) => {
 	var x = {}; __webpack_require__.d(x, y); return x
 } 
 var external_script_js_y = (x) => (() => (x))
-const external_script_js_namespaceObject = external_script_js_x({ ["amount_gen"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.amount_gen), ["characters"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.characters), ["eventSource"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.eventSource), ["event_types"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.event_types), ["getMaxContextSize"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.getMaxContextSize), ["getPastCharacterChats"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.getPastCharacterChats), ["getThumbnailUrl"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.getThumbnailUrl), ["max_context"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.max_context), ["selectCharacterById"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.selectCharacterById), ["setActiveCharacter"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.setActiveCharacter), ["setActiveGroup"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.setActiveGroup), ["this_chid"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.this_chid) });
+const external_script_js_namespaceObject = external_script_js_x({ ["amount_gen"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.amount_gen), ["characters"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.characters), ["eventSource"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.eventSource), ["event_types"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.event_types), ["getGeneratingApi"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.getGeneratingApi), ["getMaxContextSize"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.getMaxContextSize), ["getPastCharacterChats"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.getPastCharacterChats), ["getThumbnailUrl"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.getThumbnailUrl), ["max_context"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.max_context), ["selectCharacterById"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.selectCharacterById), ["setActiveCharacter"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.setActiveCharacter), ["setActiveGroup"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.setActiveGroup), ["this_chid"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_588e7203__.this_chid) });
 ;// external "../../../../group-chats.js"
 var external_group_chats_js_x = (y) => {
 	var x = {}; __webpack_require__.d(x, y); return x
@@ -38562,14 +38641,22 @@ function mountQuickSwitch() {
     }).sort(sortByRecent).slice(0, QS_MAX);
   }
   let afterNavigate = null;
+  let refreshToken = 0;
   async function refresh() {
+    const runId = ++refreshToken;
     // Renders the switcher content based on the latest characters/groups.
-    root.replaceChildren();
     const pool = collectCandidates();
 
     // Avoid unnecessary image work when nothing to show yet.
-    if (!pool.length) return;
+    if (!pool.length) {
+      if (runId === refreshToken) {
+        root.replaceChildren();
+      }
+      return;
+    }
     const avatars = await Promise.all(pool.map(e => getCompositeAvatar(e)));
+    if (runId !== refreshToken) return;
+    root.replaceChildren();
     let isNavigating = false;
     pool.forEach((ent, i) => {
       const btn = document.createElement('button');
@@ -40282,7 +40369,83 @@ function createPersonaFooter() {
     destroy
   };
 }
+;// ./src/packages/st-surfaces/user-settings/portedDrawer.js
+/**
+ * Ports the SillyTavern user settings drawer into the provided host.
+ */
+function portUserSettingsDrawer() {
+  let {
+    portDrawerInto,
+    host
+  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  if (typeof portDrawerInto !== 'function' || !host) return null;
+  return portDrawerInto('user-settings-block', host);
+}
+;// ./src/packages/st-surfaces/user-settings/userSettingsPanel.js
+
+
+const userSettingsPanel_SETTINGS_ICON = getLucideIconMarkup('settings');
+const ASTRA_ICON = getLucideIconMarkup('asterisk');
+
+/**
+ * Render the SillyTavern Settings tabs into the provided container.
+ * Keeps tab headings and external title slot behavior consistent.
+ */
+function renderUserSettings(container, _ref) {
+  let {
+    createSecondaryTabs,
+    sidebarHeader,
+    sidebarHeaderTitleSlot,
+    portDrawerInto
+  } = _ref;
+  container.innerHTML = '';
+
+  // Prepare content for the SillyTavern settings tab (ported from the host drawer)
+  const stSettingsContent = document.createElement('div');
+  const userSettingsDrawer = portUserSettingsDrawer({
+    portDrawerInto,
+    host: stSettingsContent
+  });
+  if (!userSettingsDrawer) stSettingsContent.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Could not load SillyTavern Settings.</div>';
+
+  // Placeholder content for your custom expansion settings tab
+  const astraProjectaContent = document.createElement('div');
+  astraProjectaContent.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Content for AstraProjecta is not yet implemented.</div>';
+  const items = [{
+    id: 'st-user-settings',
+    title: 'SillyTavern',
+    content: stSettingsContent
+  }, {
+    id: 'astra-projecta',
+    title: 'AstraProjecta',
+    content: astraProjectaContent
+  }];
+  const HEADINGS = {
+    'st-user-settings': {
+      icon: userSettingsPanel_SETTINGS_ICON,
+      label: 'SillyTavern Settings'
+    },
+    'astra-projecta': {
+      icon: ASTRA_ICON,
+      label: 'AstraProjecta Settings'
+    }
+  };
+  const tabs = createSecondaryTabs(items, {
+    headings: HEADINGS,
+    externalTitleSlot: sidebarHeaderTitleSlot || sidebarHeader,
+    idPrefix: 'tabs-user',
+    titleSlotGuard: 'user-settings'
+  });
+  container.appendChild(tabs.root);
+  return {
+    tabsApi: tabs
+  };
+}
+;// ./src/packages/st-surfaces/user-settings/index.js
+
+
 ;// ./src/app/desktop/sidebar/shell/index.js
+
 
 
 
@@ -40550,7 +40713,12 @@ function createSidebarShell(_ref) {
           const container = sidebarTabContent['user-settings'];
           if (!container.querySelector('#user-settings-block')) {
             const newContainer = container.querySelector('[data-tab-id="st-user-settings"]');
-            if (newContainer) portDrawerInto('user-settings-block', newContainer);
+            if (newContainer) {
+              portUserSettingsDrawer({
+                portDrawerInto,
+                host: newContainer
+              });
+            }
           }
           break;
         }
@@ -55864,22 +56032,41 @@ function renderHomePanel(container) {
 
 
 
-;// ./src/packages/features/character-management/index.js
+;// ./src/packages/st-surfaces/character-management/portedDrawers.js
 /**
- * Render the Character Management panel with secondary tabs.
- * Keeps original DOM structure, class names, and strings unchanged.
- * Dependencies are passed in to avoid global coupling.
- *
- * @param {HTMLElement} container - Target container for the panel.
- * @param {object} deps - External dependencies injected by index.js.
- * @param {function} deps.createSecondaryTabs - Factory for secondary tabs.
- * @param {HTMLElement} deps.sidebarHeader - Shared header element for tab title slot.
- * @param {function} deps.portDrawerInto - Utility to port existing drawers into a container.
- * @returns {{ tabsApi: any }} - Exposes the tabs API for external control (title updates, etc.).
+ * Ports Character Management drawers into provided hosts.
  */
+function portCharacterManageDrawer() {
+  let {
+    portDrawerInto,
+    host
+  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  if (typeof portDrawerInto !== 'function' || !host) return null;
+  return portDrawerInto('right-nav-panel', host);
+}
+function portCharacterAdvancedDrawer() {
+  let {
+    portDrawerInto,
+    host
+  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  if (typeof portDrawerInto !== 'function' || !host) return null;
+  const drawer = portDrawerInto('character_popup', host);
+  if (drawer) {
+    // Mirror legacy inline styles to ensure visibility.
+    drawer.style.cssText += 'display: flex !important; opacity: 1 !important;';
+  }
+  return drawer;
+}
+;// ./src/packages/st-surfaces/character-management/characterManagementPanel.js
+
 
 const CHARACTER_MANAGE_ICON = getLucideIconMarkup('user-cog');
 const CHARACTER_ADVANCED_ICON = getLucideIconMarkup('user-pen');
+
+/**
+ * Render the Character Management panel with secondary tabs.
+ * Keeps original DOM structure, class names, and strings unchanged.
+ */
 function renderCharacterManagement(container, deps) {
   const {
     createSecondaryTabs,
@@ -55887,23 +56074,23 @@ function renderCharacterManagement(container, deps) {
     sidebarHeaderTitleSlot,
     portDrawerInto
   } = deps;
-
-  // Reset container
   container.innerHTML = '';
 
   // ---- "Manage" tab content ----
   const manageContent = document.createElement('div');
-  const manageDrawer = portDrawerInto('right-nav-panel', manageContent);
+  const manageDrawer = portCharacterManageDrawer({
+    portDrawerInto,
+    host: manageContent
+  });
   if (!manageDrawer) manageContent.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Could not load Character Management content.</div>';
 
   // ---- "Advanced" tab content ----
   const advancedContent = document.createElement('div');
-  const advancedDrawer = portDrawerInto('character_popup', advancedContent);
-  if (advancedDrawer)
-    // Ensure visibility (mirrors original inline style behavior)
-    advancedDrawer.style.cssText += 'display: flex !important; opacity: 1 !important;';else advancedContent.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Could not load Advanced Definitions content.</div>';
-
-  // ---- Tabs definition (IDs, titles, content) ----
+  const advancedDrawer = portCharacterAdvancedDrawer({
+    portDrawerInto,
+    host: advancedContent
+  });
+  if (!advancedDrawer) advancedContent.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Could not load Advanced Definitions content.</div>';
   const charManagementTabItems = [{
     id: 'char-manage',
     title: 'Manage',
@@ -55913,8 +56100,6 @@ function renderCharacterManagement(container, deps) {
     title: 'Advanced',
     content: advancedContent
   }];
-
-  // ---- Structured headings (icon + label) ----
   const CHAR_HEADINGS = {
     'char-manage': {
       icon: CHARACTER_MANAGE_ICON,
@@ -55925,38 +56110,44 @@ function renderCharacterManagement(container, deps) {
       label: 'Advanced Definitions'
     }
   };
-
-  // ---- Create tabs and attach to shared header slot ----
   const tabs = createSecondaryTabs(charManagementTabItems, {
     headings: CHAR_HEADINGS,
     externalTitleSlot: sidebarHeaderTitleSlot || sidebarHeader,
     idPrefix: 'tabs-char',
     titleSlotGuard: 'character-management'
   });
-
-  // Mount tabs
   container.appendChild(tabs.root);
-
-  // Expose tabs API so index.js can keep updating the sidebarHeader title
   return {
     tabsApi: tabs
   };
 }
-;// ./src/packages/features/persona/index.js
+;// ./src/packages/st-surfaces/character-management/index.js
+
+
+;// ./src/packages/st-surfaces/persona/portedDrawer.js
+/**
+ * Ports the SillyTavern Persona Management drawer into the provided host.
+ */
+function portPersonaManagementDrawer() {
+  let {
+    portDrawerInto,
+    host
+  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  if (typeof portDrawerInto !== 'function' || !host) return null;
+  return portDrawerInto('PersonaManagement', host);
+}
+;// ./src/packages/st-surfaces/persona/personaManagementPanel.js
+
+
+const PERSONA_MANAGE_ICON = getLucideIconMarkup('user-cog');
+const PERSONA_EDIT_ICON = getLucideIconMarkup('user-pen');
+
 /**
  * Render the Persona Management panel into the given container.
  * - Keeps internal .persona_management_* DOM handling intact.
  * - Uses injected deps to avoid global coupling.
  * - Returns { tabsApi } for external header/title synchronization.
- *
- * @param {HTMLElement} container
- * @param {{ createSecondaryTabs: Function, sidebarHeader: HTMLElement, portDrawerInto: Function }} deps
- * @returns {{ tabsApi: any }}
  */
-
-
-const PERSONA_MANAGE_ICON = getLucideIconMarkup('user-cog');
-const PERSONA_EDIT_ICON = getLucideIconMarkup('user-pen');
 function renderPersonaManagement(container, deps) {
   const {
     createSecondaryTabs,
@@ -55965,18 +56156,15 @@ function renderPersonaManagement(container, deps) {
     portDrawerInto
   } = deps;
   container.innerHTML = '';
-
-  // Source drawer from the host document
   const manageContent = document.createElement('div');
   const editContent = document.createElement('div');
-  const personaManagementDrawer = portDrawerInto('PersonaManagement', manageContent);
+  const personaManagementDrawer = portPersonaManagementDrawer({
+    portDrawerInto,
+    host: manageContent
+  });
   if (personaManagementDrawer) {
-    // Extract the "Edit" block to its own tab if present
     const currentPersonaEl = personaManagementDrawer.querySelector('.persona_management_current_persona');
     if (currentPersonaEl) editContent.appendChild(currentPersonaEl);else editContent.innerHTML = '<div class="panel-subtitle" style="padding:1rem;">Could not find the persona editing block.</div>';
-
-    // Move the whole drawer into "Manage" tab
-    // Optional: reorder globals before main block for better layout parity
     const globalSettingsEl = manageContent.querySelector('.persona_management_global_settings');
     const blockEl = manageContent.querySelector('#persona-management-block');
     if (globalSettingsEl && blockEl && globalSettingsEl !== blockEl.previousElementSibling) blockEl.parentNode.insertBefore(globalSettingsEl, blockEl);
@@ -55985,8 +56173,6 @@ function renderPersonaManagement(container, deps) {
     manageContent.innerHTML = err;
     editContent.innerHTML = err;
   }
-
-  // Tab items + headings hooked to the shared sidebar header
   const items = [{
     id: 'persona-manage',
     title: 'Manage',
@@ -56006,8 +56192,6 @@ function renderPersonaManagement(container, deps) {
       label: 'Persona Editing'
     }
   };
-
-  // Build secondary tabs and link the title to the main sidebar header
   const tabs = createSecondaryTabs(items, {
     headings: HEADINGS,
     externalTitleSlot: sidebarHeaderTitleSlot || sidebarHeader,
@@ -56019,64 +56203,9 @@ function renderPersonaManagement(container, deps) {
     tabsApi: tabs
   };
 }
-;// ./src/packages/features/user-settings/index.js
+;// ./src/packages/st-surfaces/persona/index.js
 
-const user_settings_SETTINGS_ICON = getLucideIconMarkup('settings');
-const ASTRA_ICON = getLucideIconMarkup('asterisk');
-function renderUserSettings(container, _ref) {
-  let {
-    createSecondaryTabs,
-    sidebarHeader,
-    sidebarHeaderTitleSlot,
-    portDrawerInto
-  } = _ref;
-  container.innerHTML = '';
 
-  // Prepare content for the SillyTavern settings tab (ported from the host drawer)
-  const stSettingsContent = document.createElement('div');
-  const userSettingsDrawer = portDrawerInto('user-settings-block', stSettingsContent);
-  if (!userSettingsDrawer) stSettingsContent.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Could not load SillyTavern Settings.</div>';
-
-  // Placeholder content for your custom expansion settings tab
-  const astraProjectaContent = document.createElement('div');
-  astraProjectaContent.innerHTML = '<div class="panel-subtitle" style="padding: 1rem;">Content for AstraProjecta is not yet implemented.</div>';
-
-  // Define tab items and their headings (IDs preserved for stable selectors)
-  const items = [{
-    id: 'st-user-settings',
-    title: 'SillyTavern',
-    content: stSettingsContent
-  }, {
-    id: 'astra-projecta',
-    title: 'AstraProjecta',
-    content: astraProjectaContent
-  }];
-  const HEADINGS = {
-    'st-user-settings': {
-      icon: user_settings_SETTINGS_ICON,
-      label: 'SillyTavern Settings'
-    },
-    'astra-projecta': {
-      icon: ASTRA_ICON,
-      label: 'AstraProjecta Settings'
-    }
-  };
-
-  // Build secondary tabs and mount into the container, using the shared header slot
-  const tabs = createSecondaryTabs(items, {
-    headings: HEADINGS,
-    externalTitleSlot: sidebarHeaderTitleSlot || sidebarHeader,
-    idPrefix: 'tabs-user',
-    // Produces stable IDs like #tabs-user--st-user-settings, etc.
-    titleSlotGuard: 'user-settings'
-  });
-  container.appendChild(tabs.root);
-
-  // Expose the tabs API to the caller so index.js can track/update the current heading
-  return {
-    tabsApi: tabs
-  };
-}
 ;// ./src/packages/features/character-cards/panel/index.js
 
 
@@ -56637,8 +56766,466 @@ function createMobileMainCloseButton() {
   return button;
 }
 
+;// ./src/app/mobile/ui/sendFormLayout.js
+const sendFormLayout_MOBILE_LAYOUT_CLASS = 'astra-mobile-layout';
+const INPUT_LAYOUT_CLASS = 'astra-layout-input';
+const FORM_SHELL_ID = 'form_sheld';
+const TEXTAREA_ID = 'send_textarea';
+const LEFT_SEND_FORM_ID = 'leftSendForm';
+const TOGGLE_WRAP_ID = 'leftSendFormToggle';
+const TOGGLE_WRAP_CLASS = 'astra-send-form-toggle';
+const TOGGLE_BUTTON_CLASS = 'astra-send-form-toggle__button';
+const TOGGLE_ICON_CLASS = 'astra-send-form-toggle__icon';
+const MORE_BUTTON_ID = 'astraSendFormMore';
+const MORE_SECTION_ID = 'astraSendFormMoreSection';
+const MORE_OPEN_CLASS = 'is-open';
+const sendFormLayout_MAX_RETRIES = 12;
+const RETRY_DELAY = 120;
+const MORE_COLLAPSE_FOCUS_DELAY = 260;
+const FOCUS_RETRY_DELAY = 120;
+const MAX_FOCUS_RETRIES = 2;
+const requestNextFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : cb => setTimeout(cb, 16);
+const cancelNextFrame = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : id => clearTimeout(id);
+function createChevronIcon(document) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.classList.add('astra-send-action__icon', TOGGLE_ICON_CLASS);
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'm9 18 6-6-6-6');
+  path.setAttribute('fill', 'none');
+  path.setAttribute('stroke', 'currentColor');
+  path.setAttribute('stroke-width', '2');
+  path.setAttribute('stroke-linecap', 'round');
+  path.setAttribute('stroke-linejoin', 'round');
+  svg.append(path);
+  return svg;
+}
+function createToggleButton(document) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = "astra-send-action__button ".concat(TOGGLE_BUTTON_CLASS);
+  button.setAttribute('aria-label', 'Collapse toolbar');
+  button.append(createChevronIcon(document));
+  return button;
+}
+function createToggleWrap(document) {
+  const wrap = document.createElement('div');
+  wrap.id = TOGGLE_WRAP_ID;
+  wrap.className = TOGGLE_WRAP_CLASS;
+  const button = createToggleButton(document);
+  wrap.append(button);
+  return {
+    wrap,
+    button
+  };
+}
+function isFollowingNode(reference, node) {
+  if (!reference || !node || typeof reference.compareDocumentPosition !== 'function') return false;
+  const followingBit = typeof Node === 'undefined' ? 4 : Node.DOCUMENT_POSITION_FOLLOWING;
+  return Boolean(reference.compareDocumentPosition(node) & followingBit);
+}
+function ensureToggle(document) {
+  const leftSendForm = document.getElementById(LEFT_SEND_FORM_ID);
+  if (!(leftSendForm instanceof HTMLElement)) return null;
+  if (!leftSendForm.isConnected) return null;
+  const parent = leftSendForm.parentElement;
+  if (!(parent instanceof HTMLElement)) return null;
+  let wrap = document.getElementById(TOGGLE_WRAP_ID);
+  let button = null;
+  if (!(wrap instanceof HTMLElement)) {
+    const created = createToggleWrap(document);
+    wrap = created.wrap;
+    button = created.button;
+  } else {
+    wrap.classList.add(TOGGLE_WRAP_CLASS);
+    button = wrap.querySelector('button');
+    if (!(button instanceof HTMLButtonElement)) {
+      button = createToggleButton(document);
+      wrap.replaceChildren(button);
+    } else {
+      button.type = 'button';
+      button.classList.add('astra-send-action__button', TOGGLE_BUTTON_CLASS);
+    }
+  }
+  const textarea = document.getElementById(TEXTAREA_ID);
+  const shouldPlaceBeforeTextarea = textarea instanceof HTMLElement && textarea.parentElement === parent && isFollowingNode(leftSendForm, textarea);
+  try {
+    if (shouldPlaceBeforeTextarea) {
+      if (wrap.parentElement !== parent || wrap.nextElementSibling !== textarea) {
+        parent.insertBefore(wrap, textarea);
+      }
+    } else if (wrap.parentElement !== parent || wrap.previousElementSibling !== leftSendForm) {
+      const nextSibling = leftSendForm.nextSibling;
+      if (nextSibling) {
+        parent.insertBefore(wrap, nextSibling);
+      } else {
+        parent.appendChild(wrap);
+      }
+    }
+  } catch (_unused) {
+    return null;
+  }
+  return {
+    wrap,
+    button
+  };
+}
+function isMorePanelExpanded(document) {
+  const button = document.getElementById(MORE_BUTTON_ID);
+  const section = document.getElementById(MORE_SECTION_ID);
+  const buttonExpanded = button instanceof HTMLElement && (button.dataset.astraExpanded === 'true' || button.getAttribute('aria-expanded') === 'true' || button.getAttribute('aria-pressed') === 'true');
+  const sectionExpanded = section instanceof HTMLElement && (section.classList.contains(MORE_OPEN_CLASS) || section.getAttribute('aria-hidden') === 'false');
+  return Boolean(buttonExpanded || sectionExpanded);
+}
+function setMorePanelExpanded(document, next) {
+  const button = document.getElementById(MORE_BUTTON_ID);
+  if (!(button instanceof HTMLElement)) return false;
+  const isExpanded = isMorePanelExpanded(document);
+  if (isExpanded === next) return true;
+  button.click();
+  return true;
+}
+function createMobileSendFormLayout(_ref) {
+  let {
+    document
+  } = _ref;
+  if (!(document !== null && document !== void 0 && document.body)) return null;
+  let textareaRef = null;
+  let toggleWrapRef = null;
+  let toggleButtonRef = null;
+  let formShellRef = null;
+  let observer = null;
+  let rafId = null;
+  let retryTimer = null;
+  let retryCount = 0;
+  let isMounted = false;
+  let isInputLayout = false;
+  let shouldRestoreMorePanel = false;
+  let moreCollapseFocusTimer = null;
+  let focusRetryTimer = null;
+  const scrollViewportToBottom = () => {
+    var _body$scrollHeight, _docEl$scrollHeight, _ref2, _viewport$height;
+    if (!isMounted || !isMobileLayoutActive()) return;
+    const body = document.body;
+    const docEl = document.documentElement;
+    const scrollHeight = Math.max((_body$scrollHeight = body === null || body === void 0 ? void 0 : body.scrollHeight) !== null && _body$scrollHeight !== void 0 ? _body$scrollHeight : 0, (_docEl$scrollHeight = docEl === null || docEl === void 0 ? void 0 : docEl.scrollHeight) !== null && _docEl$scrollHeight !== void 0 ? _docEl$scrollHeight : 0);
+    const viewport = globalThis.visualViewport;
+    const viewportHeight = (_ref2 = (_viewport$height = viewport === null || viewport === void 0 ? void 0 : viewport.height) !== null && _viewport$height !== void 0 ? _viewport$height : globalThis.innerHeight) !== null && _ref2 !== void 0 ? _ref2 : 0;
+    const targetTop = Math.max(0, scrollHeight - viewportHeight);
+    if (typeof globalThis.scrollTo === 'function') {
+      try {
+        globalThis.scrollTo({
+          top: targetTop,
+          behavior: 'auto'
+        });
+      } catch (_unused2) {
+        globalThis.scrollTo(0, targetTop);
+      }
+    }
+  };
+  const focusTextarea = function () {
+    let {
+      ensureBottom = true
+    } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+    if (!isMounted || !isMobileLayoutActive()) return;
+    if (!(textareaRef instanceof HTMLElement)) return;
+    if (document.activeElement === textareaRef) return;
+    try {
+      textareaRef.focus();
+      requestNextFrame(() => {
+        var _textareaRef;
+        if (!isMounted || !isMobileLayoutActive()) return;
+        if ((_textareaRef = textareaRef) !== null && _textareaRef !== void 0 && _textareaRef.scrollIntoView) {
+          try {
+            textareaRef.scrollIntoView({
+              block: 'end',
+              inline: 'nearest'
+            });
+          } catch (_unused3) {
+            textareaRef.scrollIntoView();
+          }
+        }
+        if (ensureBottom) {
+          requestNextFrame(() => {
+            scrollViewportToBottom();
+          });
+        }
+      });
+      if (textareaRef instanceof HTMLTextAreaElement && typeof textareaRef.setSelectionRange === 'function') {
+        var _textareaRef$value$le, _textareaRef$value;
+        const caret = (_textareaRef$value$le = (_textareaRef$value = textareaRef.value) === null || _textareaRef$value === void 0 ? void 0 : _textareaRef$value.length) !== null && _textareaRef$value$le !== void 0 ? _textareaRef$value$le : 0;
+        textareaRef.setSelectionRange(caret, caret);
+      }
+    } catch (_unused4) {
+      // ignore focus errors
+    }
+  };
+  const clearFocusRetry = () => {
+    if (focusRetryTimer) {
+      clearTimeout(focusRetryTimer);
+      focusRetryTimer = null;
+    }
+  };
+  const scheduleFocusRetry = function () {
+    let attempt = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : 1;
+    if (!isMounted || !isMobileLayoutActive()) return;
+    if (!(textareaRef instanceof HTMLElement)) return;
+    if (document.activeElement === textareaRef) return;
+    clearFocusRetry();
+    focusRetryTimer = setTimeout(() => {
+      focusRetryTimer = null;
+      focusTextarea({
+        ensureBottom: true
+      });
+      if (document.activeElement !== textareaRef && attempt < MAX_FOCUS_RETRIES) {
+        scheduleFocusRetry(attempt + 1);
+      }
+    }, FOCUS_RETRY_DELAY);
+  };
+  const clearMoreCollapseFocus = () => {
+    if (moreCollapseFocusTimer) {
+      clearTimeout(moreCollapseFocusTimer);
+      moreCollapseFocusTimer = null;
+    }
+  };
+  const scheduleFocusAfterMoreCollapse = () => {
+    clearMoreCollapseFocus();
+    moreCollapseFocusTimer = setTimeout(() => {
+      moreCollapseFocusTimer = null;
+      focusTextarea({
+        ensureBottom: true
+      });
+      scheduleFocusRetry();
+    }, MORE_COLLAPSE_FOCUS_DELAY);
+  };
+  const isMobileLayoutActive = () => {
+    var _document$body, _document$body$contai;
+    return (_document$body = document.body) === null || _document$body === void 0 || (_document$body = _document$body.classList) === null || _document$body === void 0 || (_document$body$contai = _document$body.contains) === null || _document$body$contai === void 0 ? void 0 : _document$body$contai.call(_document$body, sendFormLayout_MOBILE_LAYOUT_CLASS);
+  };
+  const syncLayoutClass = () => {
+    if (!document.body) return;
+    if (!isMobileLayoutActive()) {
+      document.body.classList.remove(INPUT_LAYOUT_CLASS);
+      return;
+    }
+    document.body.classList.toggle(INPUT_LAYOUT_CLASS, isInputLayout);
+  };
+  const enterInputLayout = function () {
+    let {
+      focus = false
+    } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+    if (!isMounted || !isMobileLayoutActive()) return;
+    const wasMoreExpanded = isMorePanelExpanded(document);
+    if (wasMoreExpanded) {
+      shouldRestoreMorePanel = true;
+      setMorePanelExpanded(document, false);
+    }
+    if (!isInputLayout) {
+      isInputLayout = true;
+      syncLayoutClass();
+    }
+    if (focus) {
+      focusTextarea({
+        ensureBottom: true
+      });
+      scheduleFocusRetry();
+      if (wasMoreExpanded) {
+        scheduleFocusAfterMoreCollapse();
+      }
+    }
+  };
+  const exitInputLayout = function () {
+    let {
+      restore = true,
+      blur = true
+    } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+    clearMoreCollapseFocus();
+    clearFocusRetry();
+    if (!isInputLayout) return;
+    isInputLayout = false;
+    syncLayoutClass();
+    if (restore && shouldRestoreMorePanel) {
+      setMorePanelExpanded(document, true);
+    }
+    shouldRestoreMorePanel = false;
+    if (blur && textareaRef instanceof HTMLElement) {
+      textareaRef.blur();
+    }
+  };
+  const handleTextareaPointerDown = () => {
+    enterInputLayout({
+      focus: true
+    });
+  };
+  const handleTextareaPointerUp = () => {
+    if (!isMobileLayoutActive()) return;
+    scheduleFocusRetry();
+  };
+  const handleTextareaFocus = () => {
+    enterInputLayout({
+      focus: true
+    });
+  };
+  const handleTextareaBlur = () => {
+    exitInputLayout({
+      blur: false
+    });
+  };
+  const handleToggleClick = () => {
+    exitInputLayout();
+  };
+  const handleDocumentPointerDown = event => {
+    var _textareaRef2, _toggleWrapRef;
+    if (!isMounted || !isInputLayout || !isMobileLayoutActive()) return;
+    if (!(event.target instanceof Node)) return;
+    if ((_textareaRef2 = textareaRef) !== null && _textareaRef2 !== void 0 && _textareaRef2.contains(event.target)) return;
+    if ((_toggleWrapRef = toggleWrapRef) !== null && _toggleWrapRef !== void 0 && _toggleWrapRef.contains(event.target)) return;
+    exitInputLayout();
+  };
+  const detachTextareaListeners = () => {
+    if (!(textareaRef instanceof HTMLElement)) return;
+    textareaRef.removeEventListener('pointerdown', handleTextareaPointerDown);
+    textareaRef.removeEventListener('pointerup', handleTextareaPointerUp);
+    textareaRef.removeEventListener('focus', handleTextareaFocus);
+    textareaRef.removeEventListener('blur', handleTextareaBlur);
+  };
+  const detachToggleListeners = () => {
+    if (!(toggleButtonRef instanceof HTMLElement)) return;
+    toggleButtonRef.removeEventListener('click', handleToggleClick);
+  };
+  const attachTextareaListeners = textarea => {
+    textarea.addEventListener('pointerdown', handleTextareaPointerDown);
+    textarea.addEventListener('pointerup', handleTextareaPointerUp);
+    textarea.addEventListener('focus', handleTextareaFocus);
+    textarea.addEventListener('blur', handleTextareaBlur);
+  };
+  const attachToggleListeners = button => {
+    button.addEventListener('click', handleToggleClick);
+  };
+  const setFormShell = nextShell => {
+    var _observer;
+    if (nextShell && !(nextShell instanceof HTMLElement)) {
+      nextShell = null;
+    }
+    if (formShellRef === nextShell) return;
+    (_observer = observer) === null || _observer === void 0 || _observer.disconnect();
+    observer = null;
+    formShellRef = nextShell;
+    if (formShellRef) {
+      observer = new MutationObserver(() => scheduleHydrate());
+      observer.observe(formShellRef, {
+        childList: true,
+        subtree: true
+      });
+    }
+  };
+  const clearRetry = () => {
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    retryCount = 0;
+  };
+  const scheduleRetry = () => {
+    if (!isMounted || retryTimer || retryCount >= sendFormLayout_MAX_RETRIES) return;
+    retryCount += 1;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      scheduleHydrate();
+    }, RETRY_DELAY);
+  };
+  const scheduleHydrate = () => {
+    if (!isMounted || rafId) return;
+    rafId = requestNextFrame(() => {
+      rafId = null;
+      void hydrate();
+    });
+  };
+  const hydrate = () => {
+    if (!isMounted) return false;
+    if (!formShellRef || !formShellRef.isConnected) {
+      const nextShell = document.getElementById(FORM_SHELL_ID);
+      setFormShell(nextShell);
+    }
+    const textarea = document.getElementById(TEXTAREA_ID);
+    const toggle = ensureToggle(document);
+    if (!(textarea instanceof HTMLElement) || !(toggle !== null && toggle !== void 0 && toggle.button) || !(toggle !== null && toggle !== void 0 && toggle.wrap)) {
+      detachTextareaListeners();
+      detachToggleListeners();
+      textareaRef = null;
+      toggleWrapRef = null;
+      toggleButtonRef = null;
+      scheduleRetry();
+      return false;
+    }
+    if (textareaRef !== textarea) {
+      detachTextareaListeners();
+      textareaRef = textarea;
+      attachTextareaListeners(textarea);
+    }
+    if (toggleButtonRef !== toggle.button) {
+      detachToggleListeners();
+      toggleButtonRef = toggle.button;
+      toggleWrapRef = toggle.wrap;
+      attachToggleListeners(toggle.button);
+    } else if (toggleWrapRef !== toggle.wrap) {
+      toggleWrapRef = toggle.wrap;
+    }
+    clearRetry();
+    syncLayoutClass();
+    return true;
+  };
+  const mount = formShell => {
+    if (isMounted) return;
+    isMounted = true;
+    setFormShell(formShell !== null && formShell !== void 0 ? formShell : document.getElementById(FORM_SHELL_ID));
+    document.addEventListener('pointerdown', handleDocumentPointerDown, true);
+    scheduleHydrate();
+  };
+  const unmount = () => {
+    var _toggleWrapRef2, _document$body2, _document$body2$remov, _observer2;
+    if (!isMounted) return;
+    isMounted = false;
+    exitInputLayout({
+      restore: true,
+      blur: false
+    });
+    document.removeEventListener('pointerdown', handleDocumentPointerDown, true);
+    detachTextareaListeners();
+    detachToggleListeners();
+    if ((_toggleWrapRef2 = toggleWrapRef) !== null && _toggleWrapRef2 !== void 0 && _toggleWrapRef2.remove) {
+      toggleWrapRef.remove();
+    }
+    (_document$body2 = document.body) === null || _document$body2 === void 0 || (_document$body2 = _document$body2.classList) === null || _document$body2 === void 0 || (_document$body2$remov = _document$body2.remove) === null || _document$body2$remov === void 0 || _document$body2$remov.call(_document$body2, INPUT_LAYOUT_CLASS);
+    clearMoreCollapseFocus();
+    clearRetry();
+    if (rafId) {
+      cancelNextFrame(rafId);
+      rafId = null;
+    }
+    (_observer2 = observer) === null || _observer2 === void 0 || _observer2.disconnect();
+    observer = null;
+    formShellRef = null;
+    textareaRef = null;
+    toggleWrapRef = null;
+    toggleButtonRef = null;
+    isInputLayout = false;
+    shouldRestoreMorePanel = false;
+  };
+  return {
+    mount,
+    unmount
+  };
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/constants.js
+const SEND_FORM_MORE_GENERAL_HOST_ID = 'astraSendFormMoreGeneralHost';
+const SEND_FORM_MORE_GENERAL_HOST_CLASS = 'astra-send-form-more__general-host';
 ;// ./src/app/mobile/ui/mobileChatHeader.js
 var _globalThis$Node;
+
+
+
 
 const mobileChatHeader_noop = () => {};
 const MOBILE_FORM_SHELL_WRAPPER_ID = 'mobileFormShellWrapper';
@@ -56646,6 +57233,46 @@ const NodeCtor = (_globalThis$Node = globalThis === null || globalThis === void 
 function getCloseButton(documentRef) {
   var _documentRef$getEleme, _documentRef$getEleme2;
   return (_documentRef$getEleme = documentRef === null || documentRef === void 0 || (_documentRef$getEleme2 = documentRef.getElementById) === null || _documentRef$getEleme2 === void 0 ? void 0 : _documentRef$getEleme2.call(documentRef, MOBILE_MAIN_CLOSE_BUTTON_ID)) !== null && _documentRef$getEleme !== void 0 ? _documentRef$getEleme : null;
+}
+function applyActionLabel(button, label, documentRef) {
+  const doc = documentRef !== null && documentRef !== void 0 ? documentRef : globalThis.document;
+  if (!(button instanceof HTMLElement) || !doc || !label) return;
+  button.dataset.label = label;
+  let labelNode = button.querySelector('.mobile-chat-header__action-label');
+  if (!(labelNode instanceof HTMLElement)) {
+    labelNode = doc.createElement('span');
+    labelNode.className = 'mobile-chat-header__action-label';
+    button.append(labelNode);
+  }
+  labelNode.textContent = label;
+}
+function ensureActionIconWrapper(button) {
+  let {
+    iconMarkup = '',
+    document: documentRef
+  } = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
+  const doc = documentRef !== null && documentRef !== void 0 ? documentRef : globalThis.document;
+  if (!(button instanceof HTMLElement) || !doc) return null;
+  let iconWrapper = button.querySelector('.mobile-chat-header__action-icon');
+  if (!(iconWrapper instanceof HTMLElement)) {
+    iconWrapper = doc.createElement('div');
+    iconWrapper.className = 'mobile-chat-header__action-icon';
+    const existingIcon = button.querySelector('svg');
+    if (existingIcon) {
+      iconWrapper.append(existingIcon);
+    } else if (iconMarkup) {
+      iconWrapper.innerHTML = iconMarkup;
+    }
+    button.prepend(iconWrapper);
+  } else {
+    if (iconMarkup && iconWrapper.childElementCount === 0) {
+      iconWrapper.innerHTML = iconMarkup;
+    }
+    if (button.firstChild !== iconWrapper) {
+      button.insertBefore(iconWrapper, button.firstChild);
+    }
+  }
+  return iconWrapper;
 }
 function cloneButton(_ref) {
   let {
@@ -56667,11 +57294,16 @@ function cloneButton(_ref) {
   button.id = id;
   button.type = 'button';
   button.classList.add('icon-button', 'mobile-chat-header__action');
-  const title = template instanceof HTMLElement && template.title ? template.title : fallbackLabel;
-  if (title) {
-    button.title = title;
-    button.setAttribute('aria-label', title);
+  const templateLabel = template instanceof HTMLElement ? template.getAttribute('aria-label') || template.title : '';
+  const label = templateLabel || fallbackLabel || '';
+  if (label) {
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    applyActionLabel(button, label, doc);
   }
+  ensureActionIconWrapper(button, {
+    document: doc
+  });
   return button;
 }
 function mobileChatHeader_isDomNode(value) {
@@ -56708,12 +57340,13 @@ function mirrorBadge(source, target) {
   return () => observer.disconnect();
 }
 function createMobileChatUiController() {
-  var _mobileLoreButton$que;
+  var _sidebarPanels$hasPan, _sidebarPanels$hasPan2, _sidebarPanels$hasPan3, _mobileLoreButton$que;
   let {
     document: documentRef,
     primaryBarLeft,
     rightSidebar,
-    subscribeCharacterDisplay
+    subscribeCharacterDisplay,
+    sidebarPanels
   } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
   const doc = documentRef !== null && documentRef !== void 0 ? documentRef : globalThis.document;
   if (!doc) {
@@ -56728,6 +57361,9 @@ function createMobileChatUiController() {
   const formShellWrapper = doc.createElement('div');
   formShellWrapper.id = MOBILE_FORM_SHELL_WRAPPER_ID;
   formShellWrapper.className = 'mobile-form-shell-wrapper';
+  const sendFormLayout = createMobileSendFormLayout({
+    document: doc
+  });
   const identityButton = doc.createElement('button');
   identityButton.id = 'mobileCharacterIdentity';
   identityButton.type = 'button';
@@ -56755,6 +57391,105 @@ function createMobileChatUiController() {
   identityButton.append(avatarWrapper, identityText);
   const actionsContainer = doc.createElement('div');
   actionsContainer.className = 'mobile-chat-header__actions';
+  const navActionsContainer = doc.createElement('div');
+  navActionsContainer.className = 'mobile-chat-header__actions-nav';
+  actionsContainer.append(navActionsContainer);
+  const navIconMap = (() => {
+    const sections = getNavSectionsWithIcons();
+    const map = new Map();
+    ['top', 'middle', 'bottom'].forEach(key => {
+      ;
+      ((sections === null || sections === void 0 ? void 0 : sections[key]) || []).forEach(item => {
+        if (item !== null && item !== void 0 && item.id && typeof item.iconMarkup === 'string') {
+          map.set(item.id, item.iconMarkup);
+        }
+      });
+    });
+    return map;
+  })();
+  const findNavButtonTemplate = tabId => {
+    var _doc$querySelector, _doc$querySelector2;
+    return (_doc$querySelector = doc === null || doc === void 0 || (_doc$querySelector2 = doc.querySelector) === null || _doc$querySelector2 === void 0 ? void 0 : _doc$querySelector2.call(doc, "#sidebarNavRail [data-tab-id=\"".concat(tabId, "\"]"))) !== null && _doc$querySelector !== void 0 ? _doc$querySelector : null;
+  };
+  const createNavActionButton = (tabId, label) => {
+    const template = findNavButtonTemplate(tabId);
+    const iconMarkup = navIconMap.get(tabId);
+    if (template) {
+      const button = cloneButton({
+        document: doc,
+        template,
+        id: "mobile".concat(tabId.replace(/(^|[-_])(\w)/g, (_, _sep, c) => c.toUpperCase()), "Button"),
+        fallbackLabel: label
+      });
+      ensureActionIconWrapper(button, {
+        document: doc
+      });
+      if (label) {
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        applyActionLabel(button, label, doc);
+      }
+      return button;
+    }
+    if (!iconMarkup) {
+      const button = cloneButton({
+        document: doc,
+        template: null,
+        id: "mobile".concat(tabId.replace(/(^|[-_])(\w)/g, (_, _sep, c) => c.toUpperCase()), "Button"),
+        fallbackLabel: label
+      });
+      ensureActionIconWrapper(button, {
+        document: doc
+      });
+      if (label) {
+        button.title = label;
+        button.setAttribute('aria-label', label);
+        applyActionLabel(button, label, doc);
+      }
+      return button;
+    }
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.id = "mobile".concat(tabId.replace(/(^|[-_])(\w)/g, (_, _sep, c) => c.toUpperCase()), "Button");
+    button.classList.add('icon-button', 'mobile-chat-header__action');
+    if (label) {
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      applyActionLabel(button, label, doc);
+    }
+    ensureActionIconWrapper(button, {
+      iconMarkup,
+      document: doc
+    });
+    return button;
+  };
+  const mobileWorldInfoButton = sidebarPanels !== null && sidebarPanels !== void 0 && (_sidebarPanels$hasPan = sidebarPanels.hasPanel) !== null && _sidebarPanels$hasPan !== void 0 && _sidebarPanels$hasPan.call(sidebarPanels, 'world-info') ? createNavActionButton('world-info', 'Lorebook') : null;
+  const mobileAiSettingsButton = sidebarPanels !== null && sidebarPanels !== void 0 && (_sidebarPanels$hasPan2 = sidebarPanels.hasPanel) !== null && _sidebarPanels$hasPan2 !== void 0 && _sidebarPanels$hasPan2.call(sidebarPanels, 'ai-settings') ? createNavActionButton('ai-settings', 'AI Settings') : null;
+  const mobileCharacterManageButton = sidebarPanels !== null && sidebarPanels !== void 0 && (_sidebarPanels$hasPan3 = sidebarPanels.hasPanel) !== null && _sidebarPanels$hasPan3 !== void 0 && _sidebarPanels$hasPan3.call(sidebarPanels, 'character-management') ? createNavActionButton('character-management', 'Character') : null;
+  const refreshButton = (() => {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.id = 'mobileRefreshButton';
+    button.classList.add('icon-button', 'mobile-chat-header__action');
+    const label = 'Refresh';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    applyActionLabel(button, label, doc);
+    const iconMarkup = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-refresh-ccw-icon lucide-refresh-ccw"><path d="M3 2v6h6"/><path d="M21 12a9 9 0 0 0-9-9 9.74 9.74 0 0 0-6.21 2.24L3 8"/><path d="M21 22v-6h-6"/><path d="M3 12a9 9 0 0 0 9 9 9.74 9.74 0 0 0 6.21-2.24L21 16"/></svg>';
+    ensureActionIconWrapper(button, {
+      iconMarkup,
+      document: doc
+    });
+    button.addEventListener('click', event => {
+      var _globalThis$location;
+      event.preventDefault();
+      const reload = globalThis === null || globalThis === void 0 || (_globalThis$location = globalThis.location) === null || _globalThis$location === void 0 ? void 0 : _globalThis$location.reload;
+      if (typeof reload === 'function') {
+        reload.call(globalThis.location);
+      }
+    });
+    return button;
+  })();
   const mobileLoreButton = cloneButton({
     document: doc,
     template: rightSidebar === null || rightSidebar === void 0 ? void 0 : rightSidebar.loreButton,
@@ -56767,26 +57502,49 @@ function createMobileChatUiController() {
     id: 'mobileChatInfoButton',
     fallbackLabel: 'Info'
   });
+  ensureActionIconWrapper(mobileLoreButton, {
+    document: doc
+  });
+  ensureActionIconWrapper(mobileChatInfoButton, {
+    document: doc
+  });
   const mobileLoreBadge = (_mobileLoreButton$que = mobileLoreButton === null || mobileLoreButton === void 0 ? void 0 : mobileLoreButton.querySelector('.lore-badge')) !== null && _mobileLoreButton$que !== void 0 ? _mobileLoreButton$que : null;
   if (mobileLoreBadge instanceof HTMLElement) {
     mobileLoreBadge.style.display = 'none';
   }
-  const resizeButtonIcon = button => {
-    if (!(button instanceof HTMLElement)) return;
-    const icon = button.querySelector('svg');
-    if (!icon) return;
-    icon.setAttribute('width', '20');
-    icon.setAttribute('height', '20');
-    icon.style.width = '20px';
-    icon.style.height = '20px';
-  };
+  if (mobileWorldInfoButton) {
+    mobileWorldInfoButton.addEventListener('click', event => {
+      var _sidebarPanels$open;
+      event.preventDefault();
+      sidebarPanels === null || sidebarPanels === void 0 || (_sidebarPanels$open = sidebarPanels.open) === null || _sidebarPanels$open === void 0 || _sidebarPanels$open.call(sidebarPanels, 'world-info');
+    });
+    navActionsContainer.append(mobileWorldInfoButton);
+  }
+  if (mobileAiSettingsButton) {
+    mobileAiSettingsButton.addEventListener('click', event => {
+      var _sidebarPanels$open2;
+      event.preventDefault();
+      sidebarPanels === null || sidebarPanels === void 0 || (_sidebarPanels$open2 = sidebarPanels.open) === null || _sidebarPanels$open2 === void 0 || _sidebarPanels$open2.call(sidebarPanels, 'ai-settings');
+    });
+    navActionsContainer.append(mobileAiSettingsButton);
+  }
+  if (mobileCharacterManageButton) {
+    mobileCharacterManageButton.addEventListener('click', event => {
+      var _sidebarPanels$open3;
+      event.preventDefault();
+      sidebarPanels === null || sidebarPanels === void 0 || (_sidebarPanels$open3 = sidebarPanels.open) === null || _sidebarPanels$open3 === void 0 || _sidebarPanels$open3.call(sidebarPanels, 'character-management');
+    });
+    navActionsContainer.append(mobileCharacterManageButton);
+  }
+  if (refreshButton) {
+    navActionsContainer.append(refreshButton);
+  }
   if (mobileLoreButton) {
     mobileLoreButton.addEventListener('click', event => {
       var _rightSidebar$toggleR;
       event.preventDefault();
       rightSidebar === null || rightSidebar === void 0 || (_rightSidebar$toggleR = rightSidebar.toggleRightSidebar) === null || _rightSidebar$toggleR === void 0 || _rightSidebar$toggleR.call(rightSidebar, 'lore');
     });
-    resizeButtonIcon(mobileLoreButton);
     actionsContainer.append(mobileLoreButton);
   }
   if (mobileChatInfoButton) {
@@ -56795,7 +57553,6 @@ function createMobileChatUiController() {
       event.preventDefault();
       rightSidebar === null || rightSidebar === void 0 || (_rightSidebar$toggleR2 = rightSidebar.toggleRightSidebar) === null || _rightSidebar$toggleR2 === void 0 || _rightSidebar$toggleR2.call(rightSidebar, 'chatInfo');
     });
-    resizeButtonIcon(mobileChatInfoButton);
     actionsContainer.append(mobileChatInfoButton);
   }
   header.append(identityButton, actionsContainer);
@@ -56837,10 +57594,54 @@ function createMobileChatUiController() {
   }
   let latestDisplayState = null;
   let isMobileLayoutActive = false;
+  let navActionsHostObserver = null;
   let originalFormParent = null;
   let originalFormNextSibling = null;
   let headerHost = null;
   let isFileNameVisible = true;
+  const resolveNavActionsHost = () => {
+    const host = doc.getElementById(SEND_FORM_MORE_GENERAL_HOST_ID);
+    return host instanceof HTMLElement ? host : null;
+  };
+  const attachNavActionsTo = target => {
+    const hasNavActions = navActionsContainer.childElementCount > 0;
+    const destination = target instanceof HTMLElement && hasNavActions ? target : actionsContainer;
+    if (destination === actionsContainer) {
+      if (navActionsContainer.parentNode !== actionsContainer || actionsContainer.firstChild !== navActionsContainer) {
+        actionsContainer.prepend(navActionsContainer);
+      }
+    } else if (navActionsContainer.parentNode !== destination) {
+      destination.append(navActionsContainer);
+    }
+  };
+  const syncNavActionsHost = () => {
+    if (!navActionsContainer.childElementCount || !isMobileLayoutActive) {
+      attachNavActionsTo(actionsContainer);
+      return;
+    }
+    const nextHost = resolveNavActionsHost();
+    if (nextHost) {
+      attachNavActionsTo(nextHost);
+      return;
+    }
+    attachNavActionsTo(actionsContainer);
+  };
+  const startNavActionsObserver = () => {
+    if (navActionsHostObserver || !(doc !== null && doc !== void 0 && doc.body) || !navActionsContainer.childElementCount) return;
+    navActionsHostObserver = new MutationObserver(() => {
+      syncNavActionsHost();
+    });
+    navActionsHostObserver.observe(doc.body, {
+      childList: true,
+      subtree: true
+    });
+  };
+  const stopNavActionsObserver = () => {
+    if (navActionsHostObserver) {
+      navActionsHostObserver.disconnect();
+      navActionsHostObserver = null;
+    }
+  };
   function renderDisplayState(state) {
     if (!state) return;
     const {
@@ -56928,8 +57729,10 @@ function createMobileChatUiController() {
     return formShell;
   }
   function mountMobileRegion() {
+    var _sendFormLayout$mount;
     const formShell = ensureWrapperWithForm();
     if (!formShell) return;
+    sendFormLayout === null || sendFormLayout === void 0 || (_sendFormLayout$mount = sendFormLayout.mount) === null || _sendFormLayout$mount === void 0 || _sendFormLayout$mount.call(sendFormLayout, formShell);
   }
   function restoreFormShell() {
     const formShell = doc.getElementById('form_sheld');
@@ -56948,7 +57751,8 @@ function createMobileChatUiController() {
     }
   }
   function unmountMobileRegion() {
-    var _mobileChatFileName;
+    var _sendFormLayout$unmou, _mobileChatFileName;
+    sendFormLayout === null || sendFormLayout === void 0 || (_sendFormLayout$unmou = sendFormLayout.unmount) === null || _sendFormLayout$unmou === void 0 || _sendFormLayout$unmou.call(sendFormLayout);
     if (header.isConnected) header.remove();
     restoreFormShell();
     if (formShellWrapper.isConnected) formShellWrapper.remove();
@@ -56960,10 +57764,18 @@ function createMobileChatUiController() {
     isMobileLayoutActive = true;
     ensureChatFileNameInBar();
     mountMobileRegion();
+    if (navActionsContainer.childElementCount > 0) {
+      syncNavActionsHost();
+      startNavActionsObserver();
+    }
     if (latestDisplayState) renderDisplayState(latestDisplayState);
   }
   function exitMobileLayout() {
+    var _sidebarPanels$close;
     isMobileLayoutActive = false;
+    stopNavActionsObserver();
+    attachNavActionsTo(actionsContainer);
+    sidebarPanels === null || sidebarPanels === void 0 || (_sidebarPanels$close = sidebarPanels.close) === null || _sidebarPanels$close === void 0 || _sidebarPanels$close.call(sidebarPanels);
     unmountMobileRegion();
   }
   function setHeaderHost(host) {
@@ -56992,7 +57804,11 @@ function createMobileChatUiController() {
       }
     },
     destroy: () => {
+      var _sidebarPanels$close2;
       unsubscribeCharacterDisplay === null || unsubscribeCharacterDisplay === void 0 || unsubscribeCharacterDisplay();
+      sidebarPanels === null || sidebarPanels === void 0 || (_sidebarPanels$close2 = sidebarPanels.close) === null || _sidebarPanels$close2 === void 0 || _sidebarPanels$close2.call(sidebarPanels);
+      stopNavActionsObserver();
+      attachNavActionsTo(actionsContainer);
       unmountMobileRegion();
     }
   };
@@ -57000,8 +57816,9 @@ function createMobileChatUiController() {
 ;// ./src/packages/features/navigation/mobileNavRail.js
 
 
+const MOBILE_HIDDEN_TABS = new Set(['ai-settings', 'character-management', 'world-info']);
 const SECTION_ORDER = [['top', 'mobile-sidebar-nav-rail__section mobile-sidebar-nav-rail__section--top'], ['middle', 'mobile-sidebar-nav-rail__section mobile-sidebar-nav-rail__section--middle'], ['bottom', 'mobile-sidebar-nav-rail__section mobile-sidebar-nav-rail__section--bottom']];
-const sanitizeSectionItems = items => Array.isArray(items) ? items : [];
+const sanitizeSectionItems = items => (Array.isArray(items) ? items : []).filter(item => !MOBILE_HIDDEN_TABS.has(item === null || item === void 0 ? void 0 : item.id));
 const normalizeSectionsForMobile = sections => {
   const topItems = sanitizeSectionItems(sections === null || sections === void 0 ? void 0 : sections.top);
   const middleItems = sanitizeSectionItems(sections === null || sections === void 0 ? void 0 : sections.middle);
@@ -57732,6 +58549,449 @@ function createShell(_ref) {
     workspaceBridge
   };
 }
+;// ./src/app/mobile/ui/mobileSidebarPanelsDrawer.js
+
+
+
+
+
+
+const mobileSidebarPanelsDrawer_DRAWER_EXIT_FALLBACK_MS = 560;
+function mobileSidebarPanelsDrawer_DrawerPanelHost(_ref) {
+  let {
+    contentNode,
+    headerNode
+  } = _ref;
+  const hostRef = (0,react.useRef)(null);
+  (0,react.useEffect)(() => {
+    const target = hostRef.current;
+    if (!target) {
+      return undefined;
+    }
+    const restoreQueue = [];
+    const moveNode = node => {
+      if (!(node instanceof HTMLElement)) return;
+      restoreQueue.push({
+        node,
+        parent: node.parentElement,
+        nextSibling: node.nextSibling
+      });
+      target.append(node);
+    };
+    moveNode(headerNode);
+    moveNode(contentNode);
+    return () => {
+      restoreQueue.forEach(entry => {
+        const {
+          node,
+          parent,
+          nextSibling
+        } = entry;
+        if (!(node instanceof HTMLElement)) return;
+        if (parent instanceof HTMLElement) {
+          if (nextSibling && nextSibling.parentNode === parent) {
+            parent.insertBefore(node, nextSibling);
+          } else {
+            parent.append(node);
+          }
+        }
+      });
+    };
+  }, [contentNode, headerNode]);
+  return /*#__PURE__*/(0,jsx_runtime.jsx)("div", {
+    className: "astra-mobile-sidebar-panel-drawer__panel",
+    ref: hostRef
+  });
+}
+function MobileSidebarPanelDrawer(_ref2) {
+  let {
+    open,
+    contentNode,
+    headerNode,
+    container,
+    onOpenChange,
+    title
+  } = _ref2;
+  const drawerTitle = title || 'Sidebar panel';
+  return /*#__PURE__*/(0,jsx_runtime.jsx)(drawer_Drawer, {
+    open: open,
+    onOpenChange: onOpenChange,
+    children: /*#__PURE__*/(0,jsx_runtime.jsxs)(DrawerContent, {
+      className: "astra-mobile-sidebar-panel-drawer",
+      container: container,
+      children: [/*#__PURE__*/(0,jsx_runtime.jsx)(DrawerTitle, {
+        className: "sr-only",
+        children: drawerTitle
+      }), /*#__PURE__*/(0,jsx_runtime.jsx)(DrawerDescription, {
+        className: "sr-only",
+        children: "Sidebar panel content"
+      }), /*#__PURE__*/(0,jsx_runtime.jsx)("div", {
+        className: "astra-mobile-sidebar-panel-drawer__body",
+        children: /*#__PURE__*/(0,jsx_runtime.jsx)(mobileSidebarPanelsDrawer_DrawerPanelHost, {
+          contentNode: contentNode,
+          headerNode: headerNode
+        })
+      })]
+    })
+  });
+}
+function mobileSidebarPanelsDrawer_resolveOverlayContainer() {
+  var _document$body;
+  let overlayHostId = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : MOBILE_OVERLAY_HOST_ID;
+  const overlay = overlayHostId ? document.getElementById(overlayHostId) : null;
+  if (overlay instanceof HTMLElement) return overlay;
+  return (_document$body = document.body) !== null && _document$body !== void 0 ? _document$body : null;
+}
+function mobileSidebarPanelsDrawer_subscribeToMediaQuery(mediaQuery, handler) {
+  if (!mediaQuery || typeof handler !== 'function') return () => {};
+  if (typeof mediaQuery.addEventListener === 'function') {
+    mediaQuery.addEventListener('change', handler);
+    return () => mediaQuery.removeEventListener('change', handler);
+  }
+  if (typeof mediaQuery.addListener === 'function') {
+    mediaQuery.addListener(handler);
+    return () => mediaQuery.removeListener(handler);
+  }
+  return () => {};
+}
+function createMobileSidebarPanelsDrawer() {
+  let {
+    panels = [],
+    header = null,
+    titleSlot = null,
+    overlayHostId = MOBILE_OVERLAY_HOST_ID,
+    getMediaQuery = getMobileMediaQuery,
+    isMobileLayoutActive
+  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  const definitions = new Map();
+  (Array.isArray(panels) ? panels : []).forEach(entry => {
+    if (!entry || !entry.id || !(entry.node instanceof HTMLElement)) return;
+    definitions.set(entry.id, {
+      node: entry.node,
+      header: entry.header instanceof HTMLElement ? entry.header : header,
+      titleSlot: entry.titleSlot instanceof HTMLElement ? entry.titleSlot : titleSlot,
+      title: entry.title || entry.id,
+      heading: entry.heading || entry.title || entry.id,
+      headingIcon: entry.headingIcon || null,
+      preserveTitleSlot: !!entry.preserveTitleSlot,
+      prepare: typeof entry.prepare === 'function' ? entry.prepare : null
+    });
+  });
+  let drawerRoot = null;
+  let host = null;
+  let activeContentNode = null;
+  let activeHeaderNode = null;
+  let activeTitleSlot = null;
+  let teardownTimer = null;
+  let activePanelId = null;
+  let prevHeaderDataset = null;
+  const ensureRoot = () => {
+    if (drawerRoot && host) return true;
+    const container = mobileSidebarPanelsDrawer_resolveOverlayContainer(overlayHostId);
+    if (!container) return false;
+    host = document.createElement('div');
+    host.id = 'astraMobileSidebarPanelDrawerHost';
+    container.append(host);
+    drawerRoot = (0,client/* createRoot */.H)(host);
+    return true;
+  };
+  const clearTeardownTimer = () => {
+    if (teardownTimer) {
+      clearTimeout(teardownTimer);
+      teardownTimer = null;
+    }
+  };
+  const renderDrawer = _ref3 => {
+    let {
+      open,
+      contentNode,
+      headerNode,
+      panelId
+    } = _ref3;
+    if (!ensureRoot()) return;
+    const container = mobileSidebarPanelsDrawer_resolveOverlayContainer(overlayHostId);
+    const definition = panelId ? definitions.get(panelId) : null;
+    const title = (definition === null || definition === void 0 ? void 0 : definition.title) || 'Sidebar panel';
+    const handleOpenChange = nextOpen => {
+      if (!nextOpen) {
+        close();
+      }
+    };
+    drawerRoot.render(/*#__PURE__*/(0,jsx_runtime.jsx)(MobileSidebarPanelDrawer, {
+      open: open,
+      contentNode: contentNode,
+      headerNode: headerNode,
+      container: container,
+      onOpenChange: handleOpenChange,
+      title: title
+    }));
+  };
+  const teardownDrawer = () => {
+    const cleanup = () => {
+      var _host;
+      if (activeContentNode instanceof HTMLElement) {
+        const prevDisplay = activeContentNode.dataset.astraMobilePrevDisplay;
+        if (typeof prevDisplay !== 'undefined') {
+          activeContentNode.style.display = prevDisplay;
+        }
+        delete activeContentNode.dataset.astraMobilePrevDisplay;
+      }
+      if (drawerRoot) {
+        drawerRoot.render(null);
+        drawerRoot.unmount();
+        drawerRoot = null;
+      }
+      if ((_host = host) !== null && _host !== void 0 && _host.parentNode) {
+        host.parentNode.removeChild(host);
+      }
+      host = null;
+      activeContentNode = null;
+      activeHeaderNode = null;
+      if (prevHeaderDataset) {
+        var _activeHeaderNode, _activeTitleSlot;
+        if (prevHeaderDataset.header && (_activeHeaderNode = activeHeaderNode) !== null && _activeHeaderNode !== void 0 && _activeHeaderNode.dataset) {
+          activeHeaderNode.dataset.activeTab = prevHeaderDataset.header;
+        }
+        if (prevHeaderDataset.title && (_activeTitleSlot = activeTitleSlot) !== null && _activeTitleSlot !== void 0 && _activeTitleSlot.dataset) {
+          activeTitleSlot.dataset.activeTab = prevHeaderDataset.title;
+        }
+      }
+      activePanelId = null;
+      prevHeaderDataset = null;
+      document.body.classList.remove('astra-mobile-sidebar-panel-drawer-open');
+      teardownTimer = null;
+    };
+    if (teardownTimer) {
+      cleanup();
+      return;
+    }
+    teardownTimer = window.setTimeout(cleanup, mobileSidebarPanelsDrawer_DRAWER_EXIT_FALLBACK_MS);
+  };
+  const close = () => {
+    if (!drawerRoot) return;
+    renderDrawer({
+      open: false,
+      contentNode: activeContentNode,
+      headerNode: activeHeaderNode,
+      panelId: activePanelId
+    });
+    teardownDrawer();
+  };
+  const mediaQuery = getMediaQuery();
+  const syncFromMedia = () => {
+    const matchesMedia = mediaQuery ? mediaQuery.matches : false;
+    const isMobileActive = typeof isMobileLayoutActive === 'function' ? !!isMobileLayoutActive() : isMobile();
+    if (!matchesMedia && !isMobileActive) {
+      close();
+    }
+  };
+  const open = panelId => {
+    var _definition$prepare;
+    const definition = definitions.get(panelId);
+    if (!definition) return;
+    const matchesMedia = mediaQuery ? mediaQuery.matches : false;
+    const isMobileActive = typeof isMobileLayoutActive === 'function' ? !!isMobileLayoutActive() : isMobile();
+    if (!matchesMedia && !isMobileActive) return;
+    (_definition$prepare = definition.prepare) === null || _definition$prepare === void 0 || _definition$prepare.call(definition);
+    const {
+      node
+    } = definition;
+    const headerNode = definition.header;
+    const titleSlotNode = definition.titleSlot;
+    if (!node) return;
+    if (node instanceof HTMLElement) {
+      node.dataset.astraMobilePrevDisplay = node.style.display;
+      node.style.display = 'flex';
+    }
+    if (!prevHeaderDataset) {
+      var _headerNode$dataset$a, _headerNode$dataset, _titleSlotNode$datase, _titleSlotNode$datase2;
+      prevHeaderDataset = {
+        header: (_headerNode$dataset$a = headerNode === null || headerNode === void 0 || (_headerNode$dataset = headerNode.dataset) === null || _headerNode$dataset === void 0 ? void 0 : _headerNode$dataset.activeTab) !== null && _headerNode$dataset$a !== void 0 ? _headerNode$dataset$a : null,
+        title: (_titleSlotNode$datase = titleSlotNode === null || titleSlotNode === void 0 || (_titleSlotNode$datase2 = titleSlotNode.dataset) === null || _titleSlotNode$datase2 === void 0 ? void 0 : _titleSlotNode$datase2.activeTab) !== null && _titleSlotNode$datase !== void 0 ? _titleSlotNode$datase : null
+      };
+    }
+    const shouldPreserveTitle = !!definition.preserveTitleSlot;
+    if (headerNode !== null && headerNode !== void 0 && headerNode.dataset) headerNode.dataset.activeTab = panelId;
+    if (titleSlotNode !== null && titleSlotNode !== void 0 && titleSlotNode.dataset) titleSlotNode.dataset.activeTab = panelId;
+    if (!shouldPreserveTitle && titleSlotNode !== null && titleSlotNode !== void 0 && titleSlotNode.dataset) {
+      delete titleSlotNode.dataset.activeTabId;
+    }
+    if (titleSlotNode instanceof HTMLElement) {
+      var _ref4, _titleSlotNode$queryS, _titleSlotNode$queryS2, _titleSlotNode$queryS3, _titleSlotNode$queryS4, _titleSlotNode$queryS5, _titleSlotNode$datase3;
+      const headingText = definition.heading || definition.title || panelId;
+      const labelNode = (_ref4 = (_titleSlotNode$queryS = (_titleSlotNode$queryS2 = titleSlotNode.querySelector) === null || _titleSlotNode$queryS2 === void 0 ? void 0 : _titleSlotNode$queryS2.call(titleSlotNode, '.sts-heading__label')) !== null && _titleSlotNode$queryS !== void 0 ? _titleSlotNode$queryS : (_titleSlotNode$queryS3 = titleSlotNode.querySelector) === null || _titleSlotNode$queryS3 === void 0 ? void 0 : _titleSlotNode$queryS3.call(titleSlotNode, '.sidebar-title-label')) !== null && _ref4 !== void 0 ? _ref4 : null;
+      const iconNode = (_titleSlotNode$queryS4 = (_titleSlotNode$queryS5 = titleSlotNode.querySelector) === null || _titleSlotNode$queryS5 === void 0 ? void 0 : _titleSlotNode$queryS5.call(titleSlotNode, '.sts-heading__icon')) !== null && _titleSlotNode$queryS4 !== void 0 ? _titleSlotNode$queryS4 : null;
+      const hasExistingHeading = !!((_titleSlotNode$datase3 = titleSlotNode.dataset) !== null && _titleSlotNode$datase3 !== void 0 && _titleSlotNode$datase3.activeTabId);
+      if (headingText && !(shouldPreserveTitle && hasExistingHeading)) {
+        if (iconNode) {
+          if (typeof definition.headingIcon === 'string') iconNode.innerHTML = definition.headingIcon;else if (!shouldPreserveTitle) iconNode.innerHTML = '';
+        }
+        if (labelNode instanceof HTMLElement) {
+          labelNode.textContent = headingText;
+        } else {
+          titleSlotNode.replaceChildren(document.createTextNode(headingText));
+        }
+      } else if (!shouldPreserveTitle && !hasExistingHeading) {
+        if (iconNode) iconNode.innerHTML = '';
+        if (labelNode instanceof HTMLElement) labelNode.textContent = '';else titleSlotNode.replaceChildren();
+      }
+    }
+    clearTeardownTimer();
+    activeContentNode = node;
+    activeHeaderNode = headerNode instanceof HTMLElement ? headerNode : null;
+    activeTitleSlot = titleSlotNode instanceof HTMLElement ? titleSlotNode : null;
+    activePanelId = panelId;
+    renderDrawer({
+      open: true,
+      contentNode: node,
+      headerNode,
+      panelId
+    });
+    document.body.classList.add('astra-mobile-sidebar-panel-drawer-open');
+  };
+  const destroy = () => {
+    close();
+    if (typeof unsubscribeMedia === 'function') unsubscribeMedia();
+  };
+  const unsubscribeMedia = mobileSidebarPanelsDrawer_subscribeToMediaQuery(mediaQuery, syncFromMedia);
+  return {
+    open,
+    close,
+    destroy,
+    hasPanel: panelId => definitions.has(panelId),
+    isOpen: () => !!activeContentNode
+  };
+}
+;// ./src/app/mobile/runtime/createMobileSidebarPanels.js
+function createMobileSidebarPanels_ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
+function createMobileSidebarPanels_objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? createMobileSidebarPanels_ownKeys(Object(t), !0).forEach(function (r) { createMobileSidebarPanels_defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : createMobileSidebarPanels_ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
+function createMobileSidebarPanels_defineProperty(e, r, t) { return (r = createMobileSidebarPanels_toPropertyKey(r)) in e ? Object.defineProperty(e, r, { value: t, enumerable: !0, configurable: !0, writable: !0 }) : e[r] = t, e; }
+function createMobileSidebarPanels_toPropertyKey(t) { var i = createMobileSidebarPanels_toPrimitive(t, "string"); return "symbol" == typeof i ? i : i + ""; }
+function createMobileSidebarPanels_toPrimitive(t, r) { if ("object" != typeof t || !t) return t; var e = t[Symbol.toPrimitive]; if (void 0 !== e) { var i = e.call(t, r || "default"); if ("object" != typeof i) return i; throw new TypeError("@@toPrimitive must return a primitive value."); } return ("string" === r ? String : Number)(t); }
+
+
+
+
+function createMobileDrawerHeader() {
+  var _doc$getElementById;
+  const doc = globalThis.document;
+  if (!doc) return null;
+  const host = (_doc$getElementById = doc.getElementById('mobileSidebarPanelHeaderHost')) !== null && _doc$getElementById !== void 0 ? _doc$getElementById : doc.createElement('div');
+  if (!host.id) host.id = 'mobileSidebarPanelHeaderHost';
+  if (!host.isConnected) {
+    var _doc$body;
+    host.style.display = 'none';
+    (_doc$body = doc.body) === null || _doc$body === void 0 || _doc$body.append(host);
+  }
+  const header = doc.createElement('header');
+  header.id = 'mobileSidebarHeader';
+  header.dataset.activeTab = 'chat';
+  header.dataset.page = 'current';
+  const titleSlot = doc.createElement('div');
+  titleSlot.className = 'sidebar-header-title-slot';
+  titleSlot.dataset.activeTab = 'chat';
+  const heading = doc.createElement('span');
+  heading.className = 'sts-heading';
+  const icon = doc.createElement('span');
+  icon.className = 'sts-heading__icon';
+  const label = doc.createElement('span');
+  label.className = 'sts-heading__label sidebar-title-label';
+  label.textContent = 'Chat';
+  heading.append(icon, label);
+  const actions = doc.createElement('div');
+  actions.className = 'sidebar-header-actions';
+  titleSlot.append(heading);
+  header.append(titleSlot, actions);
+  host.append(header);
+  return {
+    header,
+    titleSlot
+  };
+}
+function buildNavIconMap() {
+  const sections = getNavSectionsWithIcons();
+  const map = new Map();
+  ['top', 'middle', 'bottom'].forEach(key => {
+    ;
+    ((sections === null || sections === void 0 ? void 0 : sections[key]) || []).forEach(item => {
+      if (item !== null && item !== void 0 && item.id && typeof item.iconMarkup === 'string') {
+        map.set(item.id, item.iconMarkup);
+      }
+    });
+  });
+  return map;
+}
+function createMobileSidebarPanels() {
+  var _ref, _mobileDrawerHeader$h, _ref2, _mobileDrawerHeader$t;
+  let {
+    sidebarTabContent,
+    sidebarHeader,
+    sidebarHeaderTitleSlot,
+    isMobileLayoutActive
+  } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+  if (!sidebarTabContent) return null;
+  const mobileDrawerHeader = createMobileDrawerHeader();
+  const headerNode = (_ref = (_mobileDrawerHeader$h = mobileDrawerHeader === null || mobileDrawerHeader === void 0 ? void 0 : mobileDrawerHeader.header) !== null && _mobileDrawerHeader$h !== void 0 ? _mobileDrawerHeader$h : sidebarHeader) !== null && _ref !== void 0 ? _ref : null;
+  const titleSlotNode = (_ref2 = (_mobileDrawerHeader$t = mobileDrawerHeader === null || mobileDrawerHeader === void 0 ? void 0 : mobileDrawerHeader.titleSlot) !== null && _mobileDrawerHeader$t !== void 0 ? _mobileDrawerHeader$t : sidebarHeaderTitleSlot) !== null && _ref2 !== void 0 ? _ref2 : null;
+  const navIconMap = buildNavIconMap();
+  const mirroredTabs = new WeakSet();
+  const mirrorSecondaryTabHeadings = mirrorSlot => {
+    if (!(mirrorSlot instanceof HTMLElement)) return;
+    Object.values(sidebarTabContent || {}).forEach(panel => {
+      var _panel$querySelectorA;
+      if (!(panel instanceof HTMLElement)) return;
+      (_panel$querySelectorA = panel.querySelectorAll) === null || _panel$querySelectorA === void 0 || (_panel$querySelectorA = _panel$querySelectorA.call(panel, '.secondary-tabs-root')) === null || _panel$querySelectorA === void 0 || _panel$querySelectorA.forEach(root => {
+        const api = root === null || root === void 0 ? void 0 : root.__astraSecondaryTabsApi;
+        if (api !== null && api !== void 0 && api.addMirrorTitleSlot && !mirroredTabs.has(root)) {
+          var _api$updateCurrentHea;
+          api.addMirrorTitleSlot(mirrorSlot);
+          (_api$updateCurrentHea = api.updateCurrentHeading) === null || _api$updateCurrentHea === void 0 || _api$updateCurrentHea.call(api);
+          mirroredTabs.add(root);
+        }
+      });
+    });
+  };
+  mirrorSecondaryTabHeadings(titleSlotNode);
+  const ensureWorldInfoPanel = () => {
+    const container = sidebarTabContent === null || sidebarTabContent === void 0 ? void 0 : sidebarTabContent['world-info'];
+    if (!container) return;
+    const drawer = portDrawerInto('WorldInfo', container);
+    if (drawer) {
+      drawer.style.display = '';
+    }
+  };
+  const drawer = createMobileSidebarPanelsDrawer({
+    panels: [sidebarTabContent !== null && sidebarTabContent !== void 0 && sidebarTabContent['ai-settings'] ? {
+      id: 'ai-settings',
+      node: sidebarTabContent['ai-settings'],
+      title: 'AI Settings',
+      headingIcon: navIconMap.get('ai-settings'),
+      preserveTitleSlot: true
+    } : null, sidebarTabContent !== null && sidebarTabContent !== void 0 && sidebarTabContent['character-management'] ? {
+      id: 'character-management',
+      node: sidebarTabContent['character-management'],
+      title: 'Character Management',
+      headingIcon: navIconMap.get('character-management')
+    } : null, sidebarTabContent !== null && sidebarTabContent !== void 0 && sidebarTabContent['world-info'] ? {
+      id: 'world-info',
+      node: sidebarTabContent['world-info'],
+      title: 'Worlds/Lorebooks',
+      headingIcon: navIconMap.get('world-info'),
+      prepare: ensureWorldInfoPanel
+    } : null].filter(Boolean),
+    header: headerNode,
+    titleSlot: titleSlotNode,
+    getMediaQuery: getMobileMediaQuery,
+    isMobileLayoutActive
+  });
+  return createMobileSidebarPanels_objectSpread(createMobileSidebarPanels_objectSpread({}, drawer), {}, {
+    open: panelId => {
+      var _drawer$open;
+      mirrorSecondaryTabHeadings(titleSlotNode);
+      drawer === null || drawer === void 0 || (_drawer$open = drawer.open) === null || _drawer$open === void 0 || _drawer$open.call(drawer, panelId);
+    }
+  });
+}
 ;// ./src/packages/features/home/mobileHomeIdentity.js
 
 
@@ -57798,12 +59058,6 @@ function createMobileHomeIdentity() {
     update
   };
 }
-;// external "../../../../../../script.js"
-var external_script_js_x_0 = (y) => {
-	var x = {}; __webpack_require__.d(x, y); return x
-} 
-var external_script_js_y_0 = (x) => (() => (x))
-const external_script_js_namespaceObject_0 = external_script_js_x_0({ ["getGeneratingApi"]: () => (__WEBPACK_EXTERNAL_MODULE__script_js_079dbbf2__.getGeneratingApi) });
 ;// ./src/packages/features/chat-session/send-form/ConnectionProfileSwitcher.jsx
 function ConnectionProfileSwitcher_ownKeys(e, r) { var t = Object.keys(e); if (Object.getOwnPropertySymbols) { var o = Object.getOwnPropertySymbols(e); r && (o = o.filter(function (r) { return Object.getOwnPropertyDescriptor(e, r).enumerable; })), t.push.apply(t, o); } return t; }
 function ConnectionProfileSwitcher_objectSpread(e) { for (var r = 1; r < arguments.length; r++) { var t = null != arguments[r] ? arguments[r] : {}; r % 2 ? ConnectionProfileSwitcher_ownKeys(Object(t), !0).forEach(function (r) { ConnectionProfileSwitcher_defineProperty(e, r, t[r]); }) : Object.getOwnPropertyDescriptors ? Object.defineProperties(e, Object.getOwnPropertyDescriptors(t)) : ConnectionProfileSwitcher_ownKeys(Object(t)).forEach(function (r) { Object.defineProperty(e, r, Object.getOwnPropertyDescriptor(t, r)); }); } return e; }
@@ -57913,7 +59167,7 @@ async function addApiStatusIcon(targetEl, onlineStatus) {
   }
   let modelName = 'null';
   try {
-    modelName = typeof external_script_js_namespaceObject_0.getGeneratingApi === 'function' && (0,external_script_js_namespaceObject_0.getGeneratingApi)() || 'null';
+    modelName = typeof external_script_js_namespaceObject.getGeneratingApi === 'function' && (0,external_script_js_namespaceObject.getGeneratingApi)() || 'null';
   } catch (_unused) {
     modelName = 'null';
   }
@@ -58667,6 +59921,1065 @@ function initializeSendFormConnectionProfiles(_ref) {
     }
   };
 }
+;// ./node_modules/lucide-react/dist/esm/icons/menu.js
+/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+
+
+const menu_iconNode = [
+  ["path", { d: "M4 5h16", key: "1tepv9" }],
+  ["path", { d: "M4 12h16", key: "1lakjw" }],
+  ["path", { d: "M4 19h16", key: "1djgab" }]
+];
+const menu_Menu = createLucideIcon("menu", menu_iconNode);
+
+
+//# sourceMappingURL=menu.js.map
+
+;// ./node_modules/lucide-react/dist/esm/icons/wand-sparkles.js
+/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+
+
+const wand_sparkles_iconNode = [
+  [
+    "path",
+    {
+      d: "m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72",
+      key: "ul74o6"
+    }
+  ],
+  ["path", { d: "m14 7 3 3", key: "1r5n42" }],
+  ["path", { d: "M5 6v4", key: "ilb8ba" }],
+  ["path", { d: "M19 14v4", key: "blhpug" }],
+  ["path", { d: "M10 2v2", key: "7u0qdc" }],
+  ["path", { d: "M7 8H3", key: "zfb6yr" }],
+  ["path", { d: "M21 16h-4", key: "1cnmox" }],
+  ["path", { d: "M11 3H9", key: "1obp7u" }]
+];
+const WandSparkles = createLucideIcon("wand-sparkles", wand_sparkles_iconNode);
+
+
+//# sourceMappingURL=wand-sparkles.js.map
+
+;// ./node_modules/lucide-react/dist/esm/icons/send-horizontal.js
+/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+
+
+const send_horizontal_iconNode = [
+  [
+    "path",
+    {
+      d: "M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z",
+      key: "117uat"
+    }
+  ],
+  ["path", { d: "M6 12h16", key: "s4cdu5" }]
+];
+const SendHorizontal = createLucideIcon("send-horizontal", send_horizontal_iconNode);
+
+
+//# sourceMappingURL=send-horizontal.js.map
+
+;// ./node_modules/lucide-react/dist/esm/icons/pause.js
+/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+
+
+const pause_iconNode = [
+  ["rect", { x: "14", y: "3", width: "5", height: "18", rx: "1", key: "kaeet6" }],
+  ["rect", { x: "5", y: "3", width: "5", height: "18", rx: "1", key: "1wsw3u" }]
+];
+const Pause = createLucideIcon("pause", pause_iconNode);
+
+
+//# sourceMappingURL=pause.js.map
+
+;// ./node_modules/lucide-react/dist/esm/icons/step-forward.js
+/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+
+
+const step_forward_iconNode = [
+  [
+    "path",
+    {
+      d: "M10.029 4.285A2 2 0 0 0 7 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z",
+      key: "1ystz2"
+    }
+  ],
+  ["path", { d: "M3 4v16", key: "1ph11n" }]
+];
+const StepForward = createLucideIcon("step-forward", step_forward_iconNode);
+
+
+//# sourceMappingURL=step-forward.js.map
+
+;// ./node_modules/lucide-react/dist/esm/icons/venetian-mask.js
+/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+
+
+
+const venetian_mask_iconNode = [
+  ["path", { d: "M18 11c-1.5 0-2.5.5-3 2", key: "1fod00" }],
+  [
+    "path",
+    {
+      d: "M4 6a2 2 0 0 0-2 2v4a5 5 0 0 0 5 5 8 8 0 0 1 5 2 8 8 0 0 1 5-2 5 5 0 0 0 5-5V8a2 2 0 0 0-2-2h-3a8 8 0 0 0-5 2 8 8 0 0 0-5-2z",
+      key: "d70hit"
+    }
+  ],
+  ["path", { d: "M6 11c1.5 0 2.5.5 3 2", key: "136fht" }]
+];
+const VenetianMask = createLucideIcon("venetian-mask", venetian_mask_iconNode);
+
+
+//# sourceMappingURL=venetian-mask.js.map
+
+;// ./src/packages/features/chat-session/send-form/sendFormActions.js
+
+
+
+
+
+
+const sendFormActions_enqueueMicrotask = typeof queueMicrotask === 'function' ? queueMicrotask : cb => Promise.resolve().then(cb);
+const BUTTON_CONFIG = [{
+  id: 'options_button',
+  icon: menu_Menu,
+  fallbackLabel: 'Options',
+  slot: 'left',
+  clickMode: 'proxy',
+  visibilityMode: 'inherit'
+}, {
+  id: 'extensionsMenuButton',
+  icon: WandSparkles,
+  fallbackLabel: 'Extensions',
+  slot: 'left',
+  clickMode: 'proxy',
+  visibilityMode: 'inherit'
+}, {
+  id: 'astraSendFormMore',
+  icon: Plus,
+  fallbackLabel: 'More',
+  slot: 'left',
+  clickMode: 'proxy',
+  visibilityMode: 'inherit',
+  className: 'astra-send-action__button--more'
+}, {
+  id: 'send_but',
+  icon: SendHorizontal,
+  fallbackLabel: 'Send',
+  slot: 'right',
+  clickMode: 'direct',
+  visibilityMode: 'hideWhenGenerating'
+}, {
+  id: 'mes_stop',
+  icon: Pause,
+  fallbackLabel: 'Stop',
+  slot: 'right',
+  clickMode: 'direct',
+  visibilityMode: 'showWhenGenerating'
+}, {
+  id: 'mes_continue',
+  icon: StepForward,
+  fallbackLabel: 'Continue',
+  slot: 'right',
+  clickMode: 'direct',
+  visibilityMode: 'hideWhenGenerating'
+}, {
+  id: 'mes_impersonate',
+  icon: VenetianMask,
+  fallbackLabel: 'Impersonate',
+  slot: 'right',
+  clickMode: 'direct',
+  visibilityMode: 'hideWhenGenerating'
+}];
+function stripLegacyIconClasses(target) {
+  if (!(target instanceof HTMLElement)) return;
+  const classesToRemove = Array.from(target.classList).filter(name => name === 'fa' || name === 'fa-solid' || name === 'fa-fw' || name.startsWith('fa-'));
+  classesToRemove.forEach(name => target.classList.remove(name));
+}
+function readButtonState(target, visibilityMode) {
+  var _target$ownerDocument, _body$dataset, _body$dataset2;
+  let trackExpanded = arguments.length > 2 && arguments[2] !== undefined ? arguments[2] : false;
+  if (!(target instanceof HTMLElement)) {
+    return {
+      shouldHideByMode: true,
+      isDisabled: true,
+      isExpanded: false
+    };
+  }
+  const body = (_target$ownerDocument = target.ownerDocument) === null || _target$ownerDocument === void 0 ? void 0 : _target$ownerDocument.body;
+  const isGenerating = (body === null || body === void 0 || (_body$dataset = body.dataset) === null || _body$dataset === void 0 ? void 0 : _body$dataset.generating) === 'true' || (body === null || body === void 0 || (_body$dataset2 = body.dataset) === null || _body$dataset2 === void 0 ? void 0 : _body$dataset2.swiping) === 'true';
+  const shouldHideByMode = visibilityMode === 'hideWhenGenerating' && isGenerating || visibilityMode === 'showWhenGenerating' && !isGenerating;
+  const isDisabled = target.hasAttribute('disabled') || target.getAttribute('aria-disabled') === 'true' || target.classList.contains('disabled');
+  const isExpanded = trackExpanded ? ((_target$dataset, _target$dataset2, _target$dataset3, _target$dataset4) => {
+    const datasetExpanded = (_target$dataset = target.dataset) === null || _target$dataset === void 0 ? void 0 : _target$dataset.astraExpanded;
+    if (datasetExpanded !== undefined) {
+      return datasetExpanded === 'true';
+    }
+    return target.getAttribute('aria-expanded') === 'true' || target.getAttribute('aria-pressed') === 'true' || ((_target$dataset2 = target.dataset) === null || _target$dataset2 === void 0 ? void 0 : _target$dataset2.expanded) === 'true' || ((_target$dataset3 = target.dataset) === null || _target$dataset3 === void 0 ? void 0 : _target$dataset3.open) === 'true' || ((_target$dataset4 = target.dataset) === null || _target$dataset4 === void 0 ? void 0 : _target$dataset4.state) === 'open' || target.classList.contains('active') || target.classList.contains('open') || target.classList.contains('opened');
+  })() : false;
+  return {
+    shouldHideByMode,
+    isDisabled,
+    isExpanded
+  };
+}
+function SendFormAction(_ref) {
+  let {
+    target,
+    Icon,
+    label,
+    clickMode,
+    visibilityMode,
+    className,
+    trackExpanded = false
+  } = _ref;
+  const [state, setState] = react.useState(() => readButtonState(target, visibilityMode, trackExpanded));
+  const doc = target === null || target === void 0 ? void 0 : target.ownerDocument;
+  react.useEffect(() => {
+    setState(readButtonState(target, visibilityMode, trackExpanded));
+    if (!(target instanceof HTMLElement)) return undefined;
+    const observer = new MutationObserver(() => {
+      setState(readButtonState(target, visibilityMode, trackExpanded));
+    });
+    observer.observe(target, {
+      attributes: true,
+      attributeFilter: ['class', 'style', 'disabled', 'aria-disabled', 'aria-expanded', 'aria-pressed', 'data-expanded', 'data-astra-expanded', 'data-open', 'data-state']
+    });
+    return () => observer.disconnect();
+  }, [target, visibilityMode, trackExpanded, doc]);
+  react.useEffect(() => {
+    var _target$ownerDocument2;
+    if (!(target instanceof HTMLElement)) return undefined;
+    const body = (_target$ownerDocument2 = target.ownerDocument) === null || _target$ownerDocument2 === void 0 ? void 0 : _target$ownerDocument2.body;
+    if (!body) return undefined;
+    const observer = new MutationObserver(() => {
+      setState(readButtonState(target, visibilityMode, trackExpanded));
+    });
+    observer.observe(body, {
+      attributes: true,
+      attributeFilter: ['data-generating', 'data-swiping']
+    });
+    return () => observer.disconnect();
+  }, [target, visibilityMode, trackExpanded]);
+  react.useEffect(() => {
+    if (!(target instanceof HTMLElement)) return undefined;
+    target.classList.toggle('astra-send-action--hidden', state.shouldHideByMode);
+    return () => {
+      target.classList.remove('astra-send-action--hidden');
+    };
+  }, [target, state.shouldHideByMode]);
+  react.useEffect(() => {
+    if (!(target instanceof HTMLElement) || !trackExpanded) return undefined;
+    const getOptionsMenu = () => {
+      if (!doc) return null;
+      return doc.getElementById('options') || doc.querySelector('[data-options-menu]') || doc.querySelector('[data-menu-id="options"]') || doc.querySelector('.options-menu');
+    };
+    const isMenuVisible = menu => {
+      var _menu$getBoundingClie;
+      if (!(menu instanceof HTMLElement)) return false;
+      if (menu.hidden) return false;
+      if (menu.getAttribute('aria-hidden') === 'true') return false;
+      const rect = (_menu$getBoundingClie = menu.getBoundingClientRect) === null || _menu$getBoundingClie === void 0 ? void 0 : _menu$getBoundingClie.call(menu);
+      return menu.offsetParent !== null && (rect === null || rect === void 0 ? void 0 : rect.width) !== 0 && (rect === null || rect === void 0 ? void 0 : rect.height) !== 0;
+    };
+    const collapse = () => {
+      if (target.dataset.astraExpanded === 'false') return;
+      target.dataset.astraExpanded = 'false';
+      target.setAttribute('aria-expanded', 'false');
+      setState(readButtonState(target, visibilityMode, trackExpanded));
+    };
+    const handleClick = () => {
+      setTimeout(() => {
+        setState(prev => {
+          const next = readButtonState(target, visibilityMode, trackExpanded);
+          if (next.isExpanded === prev.isExpanded) {
+            const forced = !prev.isExpanded;
+            target.dataset.astraExpanded = String(forced);
+            target.setAttribute('aria-expanded', String(forced));
+            next.isExpanded = forced;
+          }
+          return next;
+        });
+      }, 0);
+    };
+    const handleGlobalPointerDown = event => {
+      if (!(event.target instanceof Node)) return;
+      const menu = getOptionsMenu();
+      const isOnButton = target.contains(event.target);
+      const isInMenu = menu === null || menu === void 0 ? void 0 : menu.contains(event.target);
+      if (isOnButton || isInMenu) return;
+      setTimeout(() => {
+        const nextMenu = getOptionsMenu();
+        if (!isMenuVisible(nextMenu)) {
+          collapse();
+        }
+      }, 0);
+    };
+    const menuObserver = new MutationObserver(() => {
+      const menu = getOptionsMenu();
+      if (!isMenuVisible(menu)) {
+        collapse();
+      }
+    });
+    if (doc !== null && doc !== void 0 && doc.body) {
+      menuObserver.observe(doc.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['class', 'style', 'hidden', 'aria-hidden']
+      });
+    }
+    target.addEventListener('click', handleClick);
+    doc === null || doc === void 0 || doc.addEventListener('pointerdown', handleGlobalPointerDown, true);
+    return () => {
+      target.removeEventListener('click', handleClick);
+      doc === null || doc === void 0 || doc.removeEventListener('pointerdown', handleGlobalPointerDown, true);
+      menuObserver.disconnect();
+    };
+  }, [target, trackExpanded, visibilityMode, doc]);
+  const ariaLabel = label || undefined;
+  return /*#__PURE__*/(0,jsx_runtime.jsx)("button", {
+    type: "button",
+    className: utils_cn('astra-send-action__button', className),
+    disabled: state.isDisabled,
+    "aria-label": ariaLabel,
+    "aria-expanded": trackExpanded ? state.isExpanded : undefined,
+    tabIndex: clickMode === 'proxy' ? undefined : -1,
+    children: /*#__PURE__*/(0,jsx_runtime.jsx)(Icon, {
+      "aria-hidden": "true",
+      className: "astra-send-action__icon"
+    })
+  });
+}
+function initializeSendFormActions(_ref2) {
+  let {
+    document
+  } = _ref2;
+  if (!document) return null;
+  const buttonRoots = new Map();
+  let isHydrating = false;
+  const hydrate = () => {
+    isHydrating = false;
+    const panelBits = ensureSendFormPanel(document);
+    if (!panelBits) return false;
+    const activeIds = new Set();
+    BUTTON_CONFIG.forEach(config => {
+      var _entry$root;
+      const target = document.getElementById(config.id);
+      if (!(target instanceof HTMLElement)) return;
+      activeIds.add(config.id);
+      const existing = buttonRoots.get(config.id);
+      const hasNewElement = (existing === null || existing === void 0 ? void 0 : existing.element) !== target;
+      if (hasNewElement && existing !== null && existing !== void 0 && existing.root) {
+        existing.root.unmount();
+        buttonRoots.delete(config.id);
+      }
+      if (!buttonRoots.has(config.id)) {
+        stripLegacyIconClasses(target);
+        target.classList.add('astra-send-form-action', "astra-send-form-action--".concat(config.slot));
+        target.setAttribute('data-astra-send-action', config.id);
+        if (config.trackExpanded && !target.dataset.astraExpanded) {
+          const initialExpanded = target.getAttribute('aria-expanded') === 'true' || target.getAttribute('aria-pressed') === 'true';
+          target.dataset.astraExpanded = String(initialExpanded);
+          target.setAttribute('aria-expanded', String(initialExpanded));
+        }
+        if (target.firstChild) {
+          target.replaceChildren();
+        }
+        const root = (0,client/* createRoot */.H)(target);
+        buttonRoots.set(config.id, {
+          element: target,
+          root
+        });
+      }
+      const label = target.getAttribute('title') || config.fallbackLabel;
+      const entry = buttonRoots.get(config.id);
+      target.removeAttribute('title');
+      entry === null || entry === void 0 || (_entry$root = entry.root) === null || _entry$root === void 0 || _entry$root.render(/*#__PURE__*/(0,jsx_runtime.jsx)(SendFormAction, {
+        target: target,
+        Icon: config.icon,
+        label: label,
+        clickMode: config.clickMode,
+        visibilityMode: config.visibilityMode,
+        className: config.className,
+        trackExpanded: config.trackExpanded
+      }));
+    });
+
+    // Clean up roots whose elements disappeared
+    buttonRoots.forEach((entry, id) => {
+      var _entry$root2;
+      if (activeIds.has(id)) return;
+      entry === null || entry === void 0 || (_entry$root2 = entry.root) === null || _entry$root2 === void 0 || _entry$root2.unmount();
+      buttonRoots.delete(id);
+    });
+    return true;
+  };
+  const observer = new MutationObserver(() => {
+    if (isHydrating) return;
+    isHydrating = true;
+    sendFormActions_enqueueMicrotask(() => hydrate());
+  });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style']
+  });
+  hydrate();
+  return {
+    destroy: () => {
+      observer.disconnect();
+      buttonRoots.forEach(entry => {
+        var _entry$root3;
+        return entry === null || entry === void 0 || (_entry$root3 = entry.root) === null || _entry$root3 === void 0 ? void 0 : _entry$root3.unmount();
+      });
+      buttonRoots.clear();
+    }
+  };
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/anchors.js
+const anchors_MORE_BUTTON_ID = 'astraSendFormMore';
+const EXTENSIONS_BUTTON_ID = 'extensionsMenuButton';
+const anchors_LEFT_SEND_FORM_ID = 'leftSendForm';
+const anchors_MORE_SECTION_ID = 'astraSendFormMoreSection';
+const MORE_SECTION_CLASS = 'astra-send-form-more';
+const MORE_SECTION_INNER_CLASS = "".concat(MORE_SECTION_CLASS, "__inner");
+function ensureMoreButton(document) {
+  const leftSendForm = document.getElementById(anchors_LEFT_SEND_FORM_ID);
+  if (!(leftSendForm instanceof HTMLElement)) return null;
+  let button = document.getElementById(anchors_MORE_BUTTON_ID);
+  if (!(button instanceof HTMLElement)) {
+    button = document.createElement('button');
+    button.id = anchors_MORE_BUTTON_ID;
+    button.type = 'button';
+    button.title = 'More';
+    button.dataset.astraExpanded = 'false';
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-controls', anchors_MORE_SECTION_ID);
+    button.setAttribute('data-astra-send-action', anchors_MORE_BUTTON_ID);
+  }
+  const extensionsButton = document.getElementById(EXTENSIONS_BUTTON_ID);
+  if ((extensionsButton === null || extensionsButton === void 0 ? void 0 : extensionsButton.parentElement) === leftSendForm) {
+    if (button.previousElementSibling !== extensionsButton) {
+      leftSendForm.insertBefore(button, extensionsButton.nextSibling);
+    }
+  } else if (button.parentElement !== leftSendForm) {
+    leftSendForm.append(button);
+  }
+  return button;
+}
+function ensureMoreSection(document) {
+  const sendForm = document.getElementById('send_form');
+  if (!(sendForm instanceof HTMLElement)) return null;
+  const nonQrItems = sendForm.querySelector('#nonQRFormItems');
+  let section = document.getElementById(anchors_MORE_SECTION_ID);
+  let inner = null;
+  if (!(section instanceof HTMLElement)) {
+    section = document.createElement('div');
+    section.id = anchors_MORE_SECTION_ID;
+    section.className = MORE_SECTION_CLASS;
+    section.setAttribute('aria-hidden', 'true');
+    section.style.maxHeight = '0px';
+    inner = document.createElement('div');
+    inner.className = MORE_SECTION_INNER_CLASS;
+    section.append(inner);
+  } else {
+    inner = section.querySelector(".".concat(MORE_SECTION_INNER_CLASS));
+    if (!(inner instanceof HTMLElement)) {
+      inner = document.createElement('div');
+      inner.className = MORE_SECTION_INNER_CLASS;
+      section.append(inner);
+    }
+  }
+  const anchor = nonQrItems instanceof HTMLElement ? nonQrItems : Array.from(sendForm.children).find(child => child !== section) || null;
+  if (section.parentElement !== sendForm || section.nextElementSibling !== anchor) {
+    sendForm.insertBefore(section, anchor);
+  }
+  return {
+    section,
+    inner
+  };
+}
+function measureMoreSectionHeight(section) {
+  if (!(section instanceof HTMLElement)) return 0;
+  const inner = section.querySelector(".".concat(MORE_SECTION_INNER_CLASS));
+  if (inner instanceof HTMLElement) {
+    return inner.scrollHeight;
+  }
+  return section.scrollHeight;
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/contentSizeWatcher.js
+function createContentSizeWatcher(onChange) {
+  let resizeObserver = null;
+  let mutationObserver = null;
+  let target = null;
+  const notify = () => {
+    if (typeof onChange === 'function') {
+      onChange();
+    }
+  };
+  const setTarget = nextTarget => {
+    const element = nextTarget instanceof HTMLElement ? nextTarget : null;
+    if (element === target) return;
+    if (resizeObserver && target) {
+      resizeObserver.unobserve(target);
+    }
+    if (mutationObserver) {
+      mutationObserver.disconnect();
+      mutationObserver = null;
+    }
+    target = element;
+    if (!target) return;
+    if (typeof ResizeObserver === 'function') {
+      if (!resizeObserver) {
+        resizeObserver = new ResizeObserver(() => notify());
+      }
+      resizeObserver.observe(target);
+    } else {
+      mutationObserver = new MutationObserver(() => notify());
+      mutationObserver.observe(target, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        characterData: true
+      });
+    }
+  };
+  const destroy = () => {
+    if (resizeObserver && target) {
+      resizeObserver.unobserve(target);
+    }
+    if (mutationObserver) {
+      mutationObserver.disconnect();
+      mutationObserver = null;
+    }
+    target = null;
+  };
+  return {
+    setTarget,
+    destroy
+  };
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/quickRepliesBridge.js
+function createQuickRepliesBridge(_ref) {
+  let {
+    document,
+    onContentChanged
+  } = _ref;
+  let host = null;
+  let observer = null;
+  const notify = () => {
+    if (typeof onContentChanged === 'function') {
+      onContentChanged();
+    }
+  };
+  const tryMove = () => {
+    if (!host || !document) return;
+    const qrBar = document.getElementById('qr--bar');
+    if (!(qrBar instanceof HTMLElement)) return;
+    if (qrBar.parentElement === host) return;
+    host.append(qrBar);
+    notify();
+  };
+  const startObserver = () => {
+    if (observer || !(document !== null && document !== void 0 && document.body)) return;
+    observer = new MutationObserver(() => {
+      tryMove();
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
+  };
+  return {
+    setHost: nextHost => {
+      host = nextHost instanceof HTMLElement ? nextHost : null;
+      if (host) {
+        startObserver();
+        tryMove();
+      } else if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+    },
+    refresh: tryMove,
+    destroy: () => {
+      if (observer) observer.disconnect();
+      observer = null;
+      host = null;
+    }
+  };
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/hooks.js
+
+
+function useMobileLayoutMatch() {
+  const [isMobile, setIsMobile] = react.useState(() => {
+    const mql = getMobileMediaQuery();
+    return mql ? mql.matches : false;
+  });
+  react.useEffect(() => {
+    const mql = getMobileMediaQuery();
+    if (!mql) return undefined;
+    const handleChange = () => setIsMobile(mql.matches);
+    handleChange();
+    mql.addEventListener('change', handleChange);
+    return () => mql.removeEventListener('change', handleChange);
+  }, []);
+  return isMobile;
+}
+function createSwipeTracker(surface, _ref, onSwipe, gestureState) {
+  let {
+    pointerTypes,
+    horizontalThreshold,
+    verticalTolerance,
+    biasCheck,
+    ignoreSelector
+  } = _ref;
+  let isTracking = false;
+  let startX = 0;
+  let startY = 0;
+  let pointerId = null;
+  const shouldIgnoreTarget = target => {
+    if (!(target instanceof Element)) return false;
+    return ignoreSelector ? Boolean(target.closest(ignoreSelector)) : false;
+  };
+  const handlePointerDown = event => {
+    var _event$pointerId;
+    if (event.pointerType && !pointerTypes.includes(event.pointerType)) return;
+    if (shouldIgnoreTarget(event.target)) return;
+    isTracking = true;
+    startX = event.clientX;
+    startY = event.clientY;
+    pointerId = (_event$pointerId = event.pointerId) !== null && _event$pointerId !== void 0 ? _event$pointerId : null;
+  };
+  const handlePointerMove = event => {
+    if (!isTracking) return;
+    const dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (Math.abs(dy) > verticalTolerance) {
+      isTracking = false;
+      return;
+    }
+    if (typeof biasCheck === 'function' && !biasCheck(dx, dy)) {
+      return;
+    }
+    if (Math.abs(dx) < horizontalThreshold) return;
+    if (gestureState.handledPointerId && gestureState.handledPointerId === pointerId) {
+      isTracking = false;
+      return;
+    }
+    isTracking = false;
+    gestureState.handledPointerId = pointerId;
+    if (typeof onSwipe === 'function') {
+      onSwipe(dx < 0 ? 'next' : 'prev');
+    }
+  };
+  const handlePointerUp = () => {
+    if (gestureState.handledPointerId === pointerId) {
+      gestureState.handledPointerId = null;
+    }
+    isTracking = false;
+  };
+  surface.addEventListener('pointerdown', handlePointerDown);
+  surface.addEventListener('pointermove', handlePointerMove);
+  surface.addEventListener('pointerup', handlePointerUp);
+  surface.addEventListener('pointercancel', handlePointerUp);
+  return {
+    destroy: () => {
+      surface.removeEventListener('pointerdown', handlePointerDown);
+      surface.removeEventListener('pointermove', handlePointerMove);
+      surface.removeEventListener('pointerup', handlePointerUp);
+      surface.removeEventListener('pointercancel', handlePointerUp);
+    }
+  };
+}
+function useTabsSwipe(_ref2) {
+  let {
+    enabled,
+    onSwipe
+  } = _ref2;
+  const ref = react.useRef(null);
+  react.useEffect(() => {
+    if (!enabled) return undefined;
+    const surface = ref.current;
+    if (!(surface instanceof HTMLElement)) return undefined;
+    const gestureState = {
+      handledPointerId: null
+    };
+    const pointerTypes = ['touch', 'pen'];
+    const trackers = [createSwipeTracker(surface, {
+      pointerTypes,
+      horizontalThreshold: 18,
+      verticalTolerance: 28,
+      biasCheck: (dx, dy) => Math.abs(dx) >= Math.abs(dy) + 6,
+      ignoreSelector: 'input, textarea, select, [contenteditable="true"]'
+    }, onSwipe, gestureState), createSwipeTracker(surface, {
+      pointerTypes,
+      horizontalThreshold: 28,
+      verticalTolerance: 20,
+      biasCheck: (dx, dy) => Math.abs(dx) >= Math.abs(dy) + 10,
+      ignoreSelector: 'button, a, input, textarea, select, [role="button"], [role="tab"]'
+    }, onSwipe, gestureState)];
+    return () => trackers.forEach(tracker => tracker.destroy());
+  }, [enabled, onSwipe]);
+  return ref;
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/sendFormMoreTabs.jsx
+
+
+
+
+
+const sendFormMoreTabs_requestNextFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : cb => setTimeout(cb, 16);
+const TAB_GENERAL = 'general';
+const TAB_QUICK_REPLIES = 'quick-replies';
+const TAB_ITEMS = [{
+  id: TAB_GENERAL,
+  label: 'General'
+}, {
+  id: TAB_QUICK_REPLIES,
+  label: 'Quick Replies'
+}];
+function SendFormMoreTabs(_ref) {
+  let {
+    onValueChange,
+    onQuickRepliesHost,
+    onGeneralHost
+  } = _ref;
+  const [value, setValue] = react.useState(TAB_GENERAL);
+  const isMobileLayout = useMobileLayoutMatch();
+  const isSwipeEnabled = isMobileLayout;
+  const scheduleOnChange = react.useCallback(nextValue => {
+    if (typeof onValueChange !== 'function') return;
+    sendFormMoreTabs_requestNextFrame(() => {
+      sendFormMoreTabs_requestNextFrame(() => {
+        onValueChange(nextValue);
+      });
+    });
+  }, [onValueChange]);
+  const changeByOffset = react.useCallback(offset => {
+    const currentIdx = TAB_ITEMS.findIndex(tab => tab.id === value);
+    if (currentIdx < 0) return;
+    const nextIdx = currentIdx + offset;
+    if (nextIdx < 0 || nextIdx >= TAB_ITEMS.length) return;
+    const nextValue = TAB_ITEMS[nextIdx].id;
+    setValue(nextValue);
+    scheduleOnChange(nextValue);
+  }, [scheduleOnChange, value]);
+  const swipeSurfaceRef = useTabsSwipe({
+    enabled: isSwipeEnabled,
+    onSwipe: direction => {
+      if (direction === 'next') {
+        changeByOffset(1);
+      } else {
+        changeByOffset(-1);
+      }
+    }
+  });
+  const handleValueChange = react.useCallback(nextValue => {
+    setValue(nextValue);
+    scheduleOnChange(nextValue);
+  }, [scheduleOnChange]);
+  const quickRepliesRef = react.useCallback(node => {
+    if (typeof onQuickRepliesHost === 'function') {
+      onQuickRepliesHost(node);
+    }
+  }, [onQuickRepliesHost]);
+  const generalHostRef = react.useCallback(node => {
+    if (typeof onGeneralHost === 'function') {
+      onGeneralHost(node);
+    }
+  }, [onGeneralHost]);
+  const tabsValue = isMobileLayout ? value : TAB_QUICK_REPLIES;
+  return /*#__PURE__*/(0,jsx_runtime.jsxs)(tabs_Tabs, {
+    ref: swipeSurfaceRef,
+    className: "astra-send-form-more__tabs",
+    value: tabsValue,
+    onValueChange: handleValueChange,
+    "data-mobile-swipe": isSwipeEnabled ? 'true' : 'false',
+    "data-layout": isMobileLayout ? 'mobile' : 'desktop',
+    children: [isMobileLayout && /*#__PURE__*/(0,jsx_runtime.jsx)(tabs_TabsList, {
+      className: "astra-send-form-more__tabs-list",
+      children: TAB_ITEMS.map(tab => /*#__PURE__*/(0,jsx_runtime.jsx)(tabs_TabsTrigger, {
+        value: tab.id,
+        className: "astra-send-form-more__tab-trigger",
+        children: tab.label
+      }, tab.id))
+    }), isMobileLayout && /*#__PURE__*/(0,jsx_runtime.jsx)(tabs_TabsContent, {
+      value: TAB_GENERAL,
+      forceMount: true,
+      className: "astra-send-form-more__panel",
+      children: /*#__PURE__*/(0,jsx_runtime.jsx)("div", {
+        className: "astra-send-form-more__panel-body",
+        children: /*#__PURE__*/(0,jsx_runtime.jsx)("div", {
+          ref: generalHostRef,
+          id: SEND_FORM_MORE_GENERAL_HOST_ID,
+          className: SEND_FORM_MORE_GENERAL_HOST_CLASS
+        })
+      })
+    }), /*#__PURE__*/(0,jsx_runtime.jsx)(tabs_TabsContent, {
+      value: TAB_QUICK_REPLIES,
+      forceMount: true,
+      className: "astra-send-form-more__panel",
+      "data-desktop-visible": isMobileLayout ? 'false' : 'true',
+      children: /*#__PURE__*/(0,jsx_runtime.jsx)("div", {
+        className: "astra-send-form-more__panel-body",
+        children: /*#__PURE__*/(0,jsx_runtime.jsx)("div", {
+          ref: quickRepliesRef,
+          className: "astra-send-form-more__qr-host"
+        })
+      })
+    })]
+  });
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/morePanelView.js
+
+
+
+
+function renderSendFormMoreTabsView(_ref) {
+  var _view;
+  let {
+    container,
+    onValueChange,
+    onQuickRepliesHost,
+    onGeneralHost
+  } = _ref;
+  let currentView = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : null;
+  if (!(container instanceof HTMLElement)) return currentView;
+  let view = currentView;
+  const needsNewRoot = !view || view.host !== container;
+  if (needsNewRoot && (_view = view) !== null && _view !== void 0 && _view.root) {
+    view.root.unmount();
+    view = null;
+  }
+  if (!view) {
+    view = {
+      host: container,
+      root: (0,client/* createRoot */.H)(container)
+    };
+  }
+  view.root.render(/*#__PURE__*/(0,jsx_runtime.jsx)(SendFormMoreTabs, {
+    onValueChange: onValueChange,
+    onQuickRepliesHost: onQuickRepliesHost,
+    onGeneralHost: onGeneralHost
+  }));
+  return view;
+}
+function destroySendFormMoreTabsView(view) {
+  if (view !== null && view !== void 0 && view.root) {
+    view.root.unmount();
+  }
+  return null;
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/sendFormMorePanel.js
+
+
+
+
+const sendFormMorePanel_LOG_PREFIX = '[AstraProjecta]';
+const sendFormMorePanel_OPEN_CLASS = 'is-open';
+const sendFormMorePanel_enqueueMicrotask = typeof queueMicrotask === 'function' ? queueMicrotask : cb => Promise.resolve().then(cb);
+const sendFormMorePanel_requestNextFrame = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : cb => setTimeout(cb, 16);
+function createSendFormMorePanelController(_ref) {
+  let {
+    document
+  } = _ref;
+  let buttonRef = null;
+  let sectionRef = null;
+  let innerRef = null;
+  let tabsView = null;
+  let quickRepliesBridge = null;
+  let generalContentWatcher = null;
+  let isExpanded = false;
+  let isHydrating = false;
+  const detachButtonListener = () => {
+    if (buttonRef) {
+      buttonRef.removeEventListener('click', handleToggle);
+    }
+  };
+  const teardownView = () => {
+    tabsView = destroySendFormMoreTabsView(tabsView);
+    if (quickRepliesBridge) {
+      quickRepliesBridge.destroy();
+      quickRepliesBridge = null;
+    }
+    if (generalContentWatcher) {
+      generalContentWatcher.destroy();
+      generalContentWatcher = null;
+    }
+  };
+  const applyExpandedState = () => {
+    if (buttonRef instanceof HTMLElement) {
+      buttonRef.dataset.astraExpanded = String(isExpanded);
+      buttonRef.setAttribute('aria-expanded', String(isExpanded));
+    }
+    if (!(sectionRef instanceof HTMLElement)) return;
+    const nextHeight = isExpanded ? measureMoreSectionHeight(sectionRef) : 0;
+    sectionRef.style.maxHeight = "".concat(nextHeight, "px");
+    sectionRef.classList.toggle(sendFormMorePanel_OPEN_CLASS, isExpanded);
+    sectionRef.setAttribute('aria-hidden', isExpanded ? 'false' : 'true');
+  };
+  const refreshExpandedHeight = () => {
+    if (!isExpanded) return;
+    sendFormMorePanel_requestNextFrame(() => applyExpandedState());
+  };
+  const renderTabs = () => {
+    if (!(innerRef instanceof HTMLElement)) return;
+    if (!quickRepliesBridge) {
+      quickRepliesBridge = createQuickRepliesBridge({
+        document,
+        onContentChanged: refreshExpandedHeight
+      });
+    }
+    if (!generalContentWatcher) {
+      generalContentWatcher = createContentSizeWatcher(refreshExpandedHeight);
+    }
+    tabsView = renderSendFormMoreTabsView({
+      container: innerRef,
+      onValueChange: refreshExpandedHeight,
+      onQuickRepliesHost: node => {
+        var _quickRepliesBridge;
+        (_quickRepliesBridge = quickRepliesBridge) === null || _quickRepliesBridge === void 0 || _quickRepliesBridge.setHost(node);
+        refreshExpandedHeight();
+      },
+      onGeneralHost: node => {
+        var _generalContentWatche;
+        (_generalContentWatche = generalContentWatcher) === null || _generalContentWatche === void 0 || _generalContentWatche.setTarget(node);
+        refreshExpandedHeight();
+      }
+    }, tabsView);
+  };
+  const handleToggle = () => {
+    isExpanded = !isExpanded;
+    if (isExpanded) {
+      sendFormMorePanel_requestNextFrame(() => applyExpandedState());
+    } else {
+      applyExpandedState();
+    }
+  };
+  const hydrate = () => {
+    isHydrating = false;
+    let hasRendered = false;
+    try {
+      var _buttonRef$dataset;
+      const nextButton = ensureMoreButton(document);
+      const nextSectionBits = ensureMoreSection(document);
+      if (!nextButton || !nextSectionBits) {
+        detachButtonListener();
+        teardownView();
+        buttonRef = null;
+        sectionRef = null;
+        innerRef = null;
+        return false;
+      }
+      detachButtonListener();
+      buttonRef = nextButton;
+      sectionRef = nextSectionBits.section;
+      innerRef = nextSectionBits.inner;
+      buttonRef.addEventListener('click', handleToggle);
+      const datasetExpanded = (_buttonRef$dataset = buttonRef.dataset) === null || _buttonRef$dataset === void 0 ? void 0 : _buttonRef$dataset.astraExpanded;
+      if (datasetExpanded !== undefined) {
+        isExpanded = datasetExpanded === 'true';
+      }
+      renderTabs();
+      applyExpandedState();
+      hasRendered = true;
+      return true;
+    } catch (error) {
+      console.error(sendFormMorePanel_LOG_PREFIX, 'Failed to hydrate More panel', error);
+      return false;
+    } finally {
+      if (!hasRendered) {
+        detachButtonListener();
+      }
+    }
+  };
+  const queueHydrate = () => {
+    if (isHydrating) return;
+    isHydrating = true;
+    sendFormMorePanel_enqueueMicrotask(() => {
+      void hydrate();
+    });
+  };
+  const destroy = () => {
+    detachButtonListener();
+    teardownView();
+    buttonRef = null;
+    sectionRef = null;
+    innerRef = null;
+    tabsView = null;
+    isExpanded = false;
+    isHydrating = false;
+  };
+  return {
+    hydrate,
+    queueHydrate,
+    destroy
+  };
+}
+function initializeSendFormMorePanel(_ref2) {
+  let {
+    document
+  } = _ref2;
+  if (!document) return null;
+  const controller = createSendFormMorePanelController({
+    document
+  });
+  const observer = new MutationObserver(() => {
+    controller.queueHydrate();
+  });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true
+  });
+  controller.hydrate();
+  return {
+    destroy: () => {
+      observer.disconnect();
+      controller.destroy();
+    }
+  };
+}
+;// ./src/packages/features/chat-session/send-form/more-panel/index.js
+
 ;// external "../../../../openai.js"
 var external_openai_js_x = (y) => {
 	var x = {}; __webpack_require__.d(x, y); return x
@@ -59090,6 +61403,8 @@ function initializeSendFormContextUsage(_ref5) {
   };
 }
 ;// ./src/packages/features/chat-session/send-form/index.js
+
+
 
 
 
@@ -59931,31 +62246,6 @@ function handleChatChanged() {
   const chat = getChat();
   chat.forEach(mes => hydrateContinueState(mes));
 }
-
-;// ./node_modules/lucide-react/dist/esm/icons/step-forward.js
-/**
- * @license lucide-react v0.546.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */
-
-
-
-const step_forward_iconNode = [
-  [
-    "path",
-    {
-      d: "M10.029 4.285A2 2 0 0 0 7 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z",
-      key: "1ystz2"
-    }
-  ],
-  ["path", { d: "M3 4v16", key: "1ph11n" }]
-];
-const StepForward = createLucideIcon("step-forward", step_forward_iconNode);
-
-
-//# sourceMappingURL=step-forward.js.map
 
 ;// ./src/packages/features/chat-session/message-actions/continue/components/RevisionIconButton.jsx
 
@@ -61871,6 +64161,28 @@ function detectActiveEditId() {
   const mesEl = (_editArea$closest = editArea.closest) === null || _editArea$closest === void 0 ? void 0 : _editArea$closest.call(editArea, '.mes');
   return getMessageId(mesEl);
 }
+function isLastMessageId(mesId) {
+  const chat = getChat();
+  if (!Array.isArray(chat) || !chat.length) return false;
+  return typeof mesId === 'number' && mesId === chat.length - 1;
+}
+function maybeScrollLastMessageIntoView(mesId) {
+  const chatRoot = getChatRoot();
+  if (!chatRoot || !isLastMessageId(mesId)) return;
+  const maxScrollTop = chatRoot.scrollHeight - chatRoot.clientHeight;
+  if (maxScrollTop <= 0) return;
+  const remainingScroll = maxScrollTop - chatRoot.scrollTop;
+  if (remainingScroll <= 16) return;
+  const targetTop = Math.max(0, maxScrollTop + 48);
+  if (typeof chatRoot.scrollTo === 'function') {
+    chatRoot.scrollTo({
+      top: targetTop,
+      behavior: 'smooth'
+    });
+  } else {
+    chatRoot.scrollTop = targetTop;
+  }
+}
 function waitForEditRelease() {
   let targetMesId = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : null;
   let {
@@ -61922,6 +64234,7 @@ async function startEdit(mesId) {
     var _detectActiveEditId;
     await messageEdit(mesId);
     activeEditId = (_detectActiveEditId = detectActiveEditId()) !== null && _detectActiveEditId !== void 0 ? _detectActiveEditId : mesId;
+    requestAnimationFrame(() => maybeScrollLastMessageIntoView(mesId));
   } catch (error) {
     var _console3, _console3$error;
     (_console3 = console) === null || _console3 === void 0 || (_console3$error = _console3.error) === null || _console3$error === void 0 || _console3$error.call(_console3, "".concat(chatMessageContext_LOG_PREFIX, " Failed to enter edit mode for message #").concat(mesId), error);
@@ -62046,6 +64359,7 @@ function syncMessage(mesEl) {
       mesId,
       slots
     });
+    maybeScrollLastMessageIntoView(mesId);
   } else if (entry.editRoot) {
     entry.editRoot.render(null);
   }
@@ -63672,6 +65986,7 @@ function bootstrapRuntime_objectWithoutPropertiesLoose(r, e) { if (null == r) re
 
 
 
+
 function createBootstrapRuntime() {
   var _rightSidebarRuntime$, _rightSidebarRuntime$2, _rightSidebarRuntime$3, _rightSidebarRuntime$4;
   const {
@@ -63711,6 +66026,9 @@ function createBootstrapRuntime() {
   });
   initializeMessageActions({
     getContext: helpers.getContext
+  });
+  initializeSendFormActions({
+    document: globalThis.document
   });
   const stores = createBootstrapStores();
   const {
@@ -63852,7 +66170,8 @@ function assembleLayout(_ref) {
     subscribeCharacterDisplay
   } = actions;
   const {
-    getActiveSidebarTab
+    getActiveSidebarTab,
+    getSidebarTabContent
   } = state;
   const {
     personaAvatarWatcher
@@ -63871,11 +66190,20 @@ function assembleLayout(_ref) {
     rightSidebar,
     controllers
   } = rightSidebarRuntime;
+  initializeSidebarPanels();
+  const sidebarTabContent = typeof getSidebarTabContent === 'function' ? getSidebarTabContent() : null;
+  const mobileSidebarPanelsDrawer = createMobileSidebarPanels({
+    sidebarTabContent,
+    sidebarHeader: elements.sidebarHeader,
+    sidebarHeaderTitleSlot: elements.sidebarHeaderTitleSlot,
+    isMobileLayoutActive
+  });
   const mobileChatUi = createMobileChatUiController({
     document: globalThis.document,
     primaryBarLeft,
     rightSidebar,
-    subscribeCharacterDisplay
+    subscribeCharacterDisplay,
+    sidebarPanels: mobileSidebarPanelsDrawer
   });
   const mobileHomeIdentity = createMobileHomeIdentity({
     document: globalThis.document
@@ -64102,10 +66430,12 @@ function assembleLayout(_ref) {
   void initializeSendFormConnectionProfiles({
     document: globalThis.document
   });
+  void initializeSendFormMorePanel({
+    document: globalThis.document
+  });
   void initializeSendFormContextUsage({
     document: globalThis.document
   });
-  initializeSidebarPanels();
   setActiveSidebarTab(getActiveSidebarTab(), true);
   updateCharacterDisplay();
   if (typeof rightSidebar.updateEntityInfo === 'function') rightSidebar.updateEntityInfo();

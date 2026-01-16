@@ -1,13 +1,16 @@
 import { getSidebarNavRailItems } from '@/packages/features/navigation/navConfig.js'
 import { MOBILE_SIDEBAR_NAV_RAIL_ID } from '@/app/mobile/styles/classes.js'
 
+const MOBILE_HIDDEN_TABS = new Set(['ai-settings', 'character-management', 'world-info'])
+
 const SECTION_ORDER = [
 	['top', 'mobile-sidebar-nav-rail__section mobile-sidebar-nav-rail__section--top'],
 	['middle', 'mobile-sidebar-nav-rail__section mobile-sidebar-nav-rail__section--middle'],
 	['bottom', 'mobile-sidebar-nav-rail__section mobile-sidebar-nav-rail__section--bottom'],
 ]
 
-const sanitizeSectionItems = items => (Array.isArray(items) ? items : [])
+const sanitizeSectionItems = items =>
+	(Array.isArray(items) ? items : []).filter(item => !MOBILE_HIDDEN_TABS.has(item?.id))
 
 const normalizeSectionsForMobile = sections => {
 	const topItems = sanitizeSectionItems(sections?.top)

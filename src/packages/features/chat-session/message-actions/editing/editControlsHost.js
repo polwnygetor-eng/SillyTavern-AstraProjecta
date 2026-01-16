@@ -35,6 +35,30 @@ function detectActiveEditId() {
 	return getMessageId(mesEl)
 }
 
+function isLastMessageId(mesId) {
+	const chat = getChat()
+	if (!Array.isArray(chat) || !chat.length) return false
+	return typeof mesId === 'number' && mesId === chat.length - 1
+}
+
+function maybeScrollLastMessageIntoView(mesId) {
+	const chatRoot = getChatRoot()
+	if (!chatRoot || !isLastMessageId(mesId)) return
+
+	const maxScrollTop = chatRoot.scrollHeight - chatRoot.clientHeight
+	if (maxScrollTop <= 0) return
+
+	const remainingScroll = maxScrollTop - chatRoot.scrollTop
+	if (remainingScroll <= 16) return
+
+	const targetTop = Math.max(0, maxScrollTop + 48)
+	if (typeof chatRoot.scrollTo === 'function') {
+		chatRoot.scrollTo({ top: targetTop, behavior: 'smooth' })
+	} else {
+		chatRoot.scrollTop = targetTop
+	}
+}
+
 function waitForEditRelease(targetMesId = null, { attempts = 5, delay = 50 } = {}) {
 	return new Promise(resolve => {
 		let remaining = attempts
@@ -81,6 +105,7 @@ async function startEdit(mesId) {
 	try {
 		await messageEdit(mesId)
 		activeEditId = detectActiveEditId() ?? mesId
+		requestAnimationFrame(() => maybeScrollLastMessageIntoView(mesId))
 	} catch (error) {
 		console?.error?.(`${LOG_PREFIX} Failed to enter edit mode for message #${mesId}`, error)
 	}
@@ -204,6 +229,7 @@ function syncMessage(mesEl) {
 
 	if (isEditing) {
 		renderEditBar({ entry, mesId, slots })
+		maybeScrollLastMessageIntoView(mesId)
 	} else if (entry.editRoot) {
 		entry.editRoot.render(null)
 	}

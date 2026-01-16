@@ -3,6 +3,7 @@ import { createSidebarState } from '@/app/desktop/sidebar/state/sidebarState.js'
 import { createSidebarNavRail } from '@/packages/features/navigation/sidebarNavRail.js'
 import { bindEntityAvatar, mountQuickSwitch } from '@/packages/features/chat-management/index.js'
 import { createPersonaFooter } from '@/packages/features/persona/footer.js'
+import { portUserSettingsDrawer } from '@/packages/st-surfaces/user-settings/index.js'
 
 const SIDEBAR_TOGGLE_ICON =
 	'<svg  xmlns="http://www.w3.org/2000/svg"  width="24"  height="24"  viewBox="0 0 24 24"  fill="none"  stroke="currentColor"  stroke-width="1.75"  stroke-linecap="round"  stroke-linejoin="round"  class="icon icon-tabler icons-tabler-outline icon-tabler-layout-sidebar"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" /><path d="M9 4l0 16" /></svg>'
@@ -261,7 +262,12 @@ export function createSidebarShell({
 				const container = sidebarTabContent['user-settings']
 				if (!container.querySelector('#user-settings-block')) {
 					const newContainer = container.querySelector('[data-tab-id="st-user-settings"]')
-					if (newContainer) portDrawerInto('user-settings-block', newContainer)
+					if (newContainer) {
+						portUserSettingsDrawer({
+							portDrawerInto,
+							host: newContainer,
+						})
+					}
 				}
 				break
 			}

@@ -2,9 +2,10 @@ export {
 	DRAWER_MAPPINGS,
 	renderAiSettings,
 	preparePortedDrawers,
-	portBackgroundDrawer,
 	hydrateAiSettingsTab,
-} from './panel/aiSettingsPanel.js'
+} from '@/packages/st-surfaces/ai-settings/index.js'
+
+export { portBackgroundDrawer } from '@/packages/st-surfaces/backgrounds/index.js'
 
 export { createLoreState } from './right-sidebar/state/loreState.js'
 

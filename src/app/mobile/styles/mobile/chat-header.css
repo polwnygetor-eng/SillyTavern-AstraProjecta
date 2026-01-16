@@ -8,7 +8,8 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        padding: 12px;
+        padding: 0 12px;
+        height: 60px;
     }
 
     body.astra-mobile-layout #mobileFormShellWrapper {
@@ -21,7 +22,7 @@
     body.astra-mobile-layout #mobileChatHeader .mobile-chat-header__identity {
         display: inline-flex;
         align-items: center;
-        gap: 8px;
+        gap: 12px;
         flex: 1 1 auto;
         min-width: 0;
         padding: 0;
@@ -121,6 +122,12 @@
         flex-shrink: 0;
     }
 
+    body.astra-mobile-layout #mobileChatHeader .mobile-chat-header__actions-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
     body.astra-mobile-layout #mobileChatHeader .mobile-chat-header__action {
         position: relative;
         width: 36px;
@@ -191,8 +198,8 @@
         text-overflow: ellipsis;
         white-space: nowrap;
         font-size: var(--text-sm);
-        opacity: 0.8;
         font-weight: var(--font-weight-medium);
+        color: var(--color-base);
     }
 
     body.astra-mobile-layout #primaryBarLeft #mobileMainCloseButton {

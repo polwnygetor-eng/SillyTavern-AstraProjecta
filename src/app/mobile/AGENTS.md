@@ -17,6 +17,8 @@ This guide documents the mobile shell: how it mounts, how layout and visibility 
 - UI helpers
   - `ui/elements.js` – `createMobileOverlayHosts()` for container nodes and `createMobileMainCloseButton()` for the header back button.
   - `ui/mobileChatHeader.js` – Builds the mobile chat header, mirrors entity identity/lore/info controls, and temporarily wraps `#form_sheld` in `#mobileFormShellWrapper` while the mobile layout is active.
+  - `ui/sendFormLayout.js` – Mobile-only send form layout controller (compact/input modes). Injects the chevron toggle next to `#leftSendForm`, toggles `body.astra-layout-input`, and cleans up on mobile exit.
+  - `ui/mobileSidebarPanelsDrawer.js` – Ports desktop sidebar panels (AI Settings, Character Management, Worlds/Lorebooks) into a mobile drawer; preserves secondary tab headings/icons and guards the title slot.
 - Utilities
   - `utils/device.js` – `MOBILE_MEDIA_QUERY` = `'(max-width: 600px)'`, `getMobileMediaQuery()`, `isMobile()`.
   - `utils/swipeHandlers.js` – Generic swipe/wheel adapter (not required by the shell, which has its own gesture logic).
@@ -38,6 +40,7 @@ This guide documents the mobile shell: how it mounts, how layout and visibility 
   - `#mobileMainCloseButton` – Back/home icon button prepended to `primaryBarLeft` when in mobile.
   - `#mobileChatHeader` – Mobile-only container that holds the cloned identity trigger plus lore/chat info buttons.
   - `#mobileFormShellWrapper` – Gradient wrapper that nests `#mobileChatHeader` together with `#form_sheld` during mobile layout activation.
+  - `#mobileSidebarHeader` – Mobile-only sidebar header injected into the drawer; includes `.sidebar-header-title-slot` with `.sts-heading__icon` + `.sts-heading__label`.
 
 ## Public API Overview
 - `createMobileRuntime({ appWrapper, contentColumn, leftSidebar, primaryBarLeft, getCurrentChatId, sidebarNavStore })`
@@ -139,6 +142,7 @@ Idempotency
   - Consult `isMobileLayoutActive()` before mutating mobile visibility.
   - Wire ST events to `syncMainVisibilityFromChat()` for empty‑chat cases.
   - Keep new UI contained within mobile hosts; never mutate ST DOM outside these containers.
+  - When adding secondary tabs inside sidebar panels, pass `mirrorTitleSlots` (or call `addMirrorTitleSlot`) so the mobile drawer header mirrors headings/icons; respect `preserveTitleSlot` if the panel sets its own title.
 - Don’t
   - Don’t render React into ST‑owned nodes or rely on ST classnames for logic beyond documented ones.
   - Don’t add global resets or override ST selectors broadly.

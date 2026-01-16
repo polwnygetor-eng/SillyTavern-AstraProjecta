@@ -22,6 +22,7 @@
 - Favor handcrafted CSS for layout and styling; lean on Tailwind utility classes only where required by `src/components/ui`.
 - Reference the design tokens in `src/styles/theme.css` (and related theme files) instead of hard-coding colors, spacing, or typography values; introduce new tokens when necessary.
 - Add concise comments only where intent is non-obvious (complex logic, side-effects, integrative behavior).
+- UI-facing text (labels, descriptions, help copy) should be written in clear, neutral English.
 
 ## Testing Instructions
 - Unit/integration tests use Vitest (`vitest.config.js`). Run `npm test` for a one-off pass or `npx vitest --watch` for iterative development.
@@ -79,10 +80,6 @@ src/
       └─ astra/         # Astra React wrappers (e.g., ResponsiveDialog, dropdown/select with z-index fixes)
 ```
 
-### Restructure progress (status)
-- ✅ 核心重構已完成並落在 `src/app/*`、`src/packages/*`；`src/astra` 已移除，Runtime/路由/功能模組都已遷移並穩定運作。
-- ⏳ 尚待後續的小掃尾：alias 清理、CSS/資產瘦身（headerShell.css/navRail.css/sidebarShell.css）以及文件同步（去除已淘汰的 shim 註記）。
-
 ### Feature naming notes
 - Prefer functional names (navigation, chat-session, chat-management, ai-settings, persona, home, user-settings) over positional ones (sidebar/right-sidebar). Avoid mixing multiple concerns inside an app assembly; features should expose mount/register APIs that products call via slots.
 - Persona is treated as a feature: includes nav item + footer persona button, legacy persona management/edit tabs, and the avatar watcher. Bridge SillyTavern persona data through a small adapter (e.g., current persona id/name/avatar, watcher registration) to isolate ST globals. UI pieces (buttons, tabs, avatars) should live in `components/ui/astra/` (React) or `packages/ui-kit/dom/` (DOM factories), assembled by the persona feature.
@@ -108,11 +105,6 @@ src/
 - Move in batches by feature (navigation → chat-management → ai-settings → persona → user-settings → home). After each batch, fix imports, run `npm run lint` and a quick `npm run build` if time allows.
 - Maintain manifest entry: `src/index.js` should delegate to the new app entries without changing `dist` targets.
 
-## Refactor Roadmap (goal: empty/clean `src/astra`)
-- 原則：實作搬遷→修正 import→只留 shim 或移除→lint/build，維持桌機/行動 DOM 合約。
-- ✅ 主要里程碑已完成：導航、聊天管理、AI 設定/右側欄、Persona、User Settings、Home、送出表單與訊息動作、Runtime/Bootstrap、Mobile runtime，全數遷入 `src/app` + `src/packages` 並移除 `src/astra`。
-- ⏳ 後續跟進：CSS/資產瘦身（headerShell/navRail/sidebarShell）與驗證節奏（每批次 `npm run lint`，有時間再 `npm run build` + `npm run check:dist`，煙囪測試 APP_READY/工作區切換/右側欄快照/側邊欄展收）。
-
 ## Runtime Bootstrap & Entry Points
 - `src/index.js` is the bundle entry SillyTavern loads from `manifest.json`; it imports global styles (`src/styles/globals.css`, `src/styles/astra.css`) then invokes the desktop product entry (`createDesktopRuntime()` from `src/app/desktop/runtime.js`, which forwards to the shared runtime initializer) once the DOM is ready.
 - Bootstrap runtime implementation lives at `src/packages/core/runtime/bootstrapRuntime.js`; bootstrap shims were removed—import from the package path directly.
@@ -137,6 +129,14 @@ src/
 - `src/styles/globals.css` configures Tailwind base layers and shared CSS variables consumed by the shadcn components. Tokens here complement (not replace) the Astra design tokens—mirror values when bridging the two systems.
 - Keep project-wide tokens in `src/styles/theme.css`; if you introduce new color or spacing values for React components, define matching CSS custom properties and use them via Tailwind’s `theme.extend` when practical.
 - Avoid global resets beyond what already exists; scope overrides beneath Astra containers to prevent SillyTavern regressions.
+
+## ST Surfaces (bridges for ST-owned drawers)
+- Location: `src/packages/st-surfaces/` (see `src/packages/st-surfaces/AGENTS.md` for details). Use this for adapters that port SillyTavern DOM (drawers/panels) into Astra-owned hosts; keep them UI-agnostic so desktop/mobile can mount them differently.
+- Backgrounds: `backgrounds/portedDrawer.js` exports `portBackgroundDrawer({ portDrawerInto, host, fallbackHost })`.
+- AI Settings: `ai-settings/` holds drawer mapping + popup relocator + UI render (`aiSettingsPanel.js`). Exports `DRAWER_MAPPINGS`, `preparePortedDrawers`, `hydrateAiSettingsTab`, `renderAiSettings`; legacy path `packages/features/ai-settings/panel/aiSettingsPanel.js` is a shim.
+- User settings: `user-settings/` exports `portUserSettingsDrawer` and `renderUserSettings`.
+- Character management: `character-management/` exports `portCharacterManageDrawer`, `portCharacterAdvancedDrawer`, `renderCharacterManagement`.
+- Persona management: `persona/` exports `portPersonaManagementDrawer`, `renderPersonaManagement`.
 
 ## Sidebar Panels Topology
 - Sidebar panels register through `src/app/desktop/sidebar/panels/index.js`, which exports renderers for AI settings, persona/character management, user settings, and chat management.

@@ -94,11 +94,16 @@
     background: linear-gradient(
         180deg,
         transparent 0%,
-        color-mix(in srgb, var(--surface-base) 90%, transparent) 60%,
+        color-mix(in srgb, var(--surface-base) 0%, transparent) 50%,
         color-mix(in srgb, var(--surface-base) 100%, transparent) 100%
     );
     opacity: 1;
     z-index: -1;
+}
+@media screen and (max-width: 600px) {
+    #bg1.astra-column-background::before {
+        height: min(180px, 100%);
+    }
 }
 
 

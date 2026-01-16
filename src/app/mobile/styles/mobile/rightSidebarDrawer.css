@@ -1,5 +1,5 @@
 /* =============================================================
-   Mobile right sidebar drawer
+    Mobile right sidebar drawer
    ============================================================= */
 
 @media screen and (max-width: 600px) {
@@ -36,5 +36,135 @@
     .astra-mobile-right-sidebar-drawer:has(.astra-mobile-right-sidebar-drawer__panel #entityInfoPanel)
         .astra-drawer__handle {
         display: none;
+    }
+}
+
+/* =============================================================
+    Mobile sidebar panel drawer (AI settings / Character Mgmt / World Info)
+   ============================================================= */
+
+@media screen and (max-width: 600px) {
+    body.astra-mobile-sidebar-panel-drawer-open {
+        overflow: hidden;
+    }
+
+    .astra-mobile-sidebar-panel-drawer {
+        background: var(--surface-base);
+        border-radius: 16px 16px 0 0;
+        padding: 0;
+        margin-top: 0;
+        max-height: calc(100dvh - var(--mainTopBarHeight) / 2);
+        height: auto;
+        overflow: hidden;
+    }
+
+    .astra-mobile-sidebar-panel-drawer__body {
+        padding: 0 0 calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    }
+
+    .astra-mobile-sidebar-panel-drawer__panel {
+        min-height: 120px;
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+        .secondary-tabs-root.swipe-enabled {
+            height: unset;
+            overflow: unset;
+            overflow-y: unset;
+        }
+    }
+
+    /* Normalize ported drawers when shown inside the mobile sidebar panel drawer */
+    .astra-mobile-sidebar-panel-drawer__panel .st-drawer-ported {
+        position: static !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        display: contents !important;
+        margin: 0 !important;
+        padding: 0 12px;
+        overflow-y: auto;
+        background: transparent !important;
+    }
+
+    /* Hide desktop-only sidebar actions when content is shown in the mobile drawer */
+    .astra-mobile-sidebar-panel-drawer__panel .sidebar-header-actions {
+        display: none !important;
+    }
+
+    #mobileSidebarHeader {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        column-gap: 8px;
+        padding-block: 0;
+        padding-inline: var(--content-padding-inline);
+        padding-left: var(--sidebarContentPanelPaddingLeft, var(--content-padding-inline));
+        height: var(--mainTopBarHeight);
+        border-bottom: 1px solid var(--border-color-base);
+        flex-shrink: 0;
+    }
+
+    #mobileSidebarHeader .sidebar-header-title-slot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1;
+    }
+
+    #mobileSidebarHeader .sidebar-header-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-right: -4px;
+        flex-shrink: 0;
+    }
+
+    #mobileSidebarHeader .sidebar-title-label {
+        font-size: var(--text-base);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-base);
+        margin: 0;
+    }
+
+    #character_popup {
+        width: unset !important;
+        padding: 0 !important;
+        overflow-y: hidden;
+    }
+
+    #tabs-ai--AdvancedFormatting,
+    #tabs-ai--rm_api_block,
+    #tabs-char--panels {
+        height: calc( 100dvh - var(--mainTopBarHeight) * 3 - 30px);
+        overflow-y: auto;
+    }
+
+    #tabs-ai--left-nav-panel {
+        padding: 0;
+
+        .fillLeft .scrollableInner {
+            height: calc( 100dvh - var(--mainTopBarHeight) * 3 - 30px);
+            padding: 12px var(--content-padding-inline);
+        }
+    }
+
+    #tabs-char--char-manage {
+        overflow: unset;
+    }
+    #rm_print_characters_block {
+        padding-bottom: 12px;
+    }
+
+    h3[data-i18n="prompt_manager_edit"] {
+        display: none;
+    }
+    #clickSlidersTips,
+    .topRightInset {
+        display: none;
+    }
+    #completion_prompt_manager_popup .completion_prompt_manager_popup_entry {
+        padding: 0;
+        padding-bottom: 12px;
     }
 }

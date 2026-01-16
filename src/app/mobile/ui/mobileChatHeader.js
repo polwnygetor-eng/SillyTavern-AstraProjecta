@@ -1,4 +1,7 @@
 import { MOBILE_MAIN_CLOSE_BUTTON_ID } from '../styles/classes.js'
+import { createMobileSendFormLayout } from './sendFormLayout.js'
+import { getNavSectionsWithIcons } from '@/packages/features/navigation/navConfig.js'
+import { SEND_FORM_MORE_GENERAL_HOST_ID } from '@/packages/features/chat-session/send-form/more-panel/constants.js'
 
 const noop = () => {}
 const MOBILE_FORM_SHELL_WRAPPER_ID = 'mobileFormShellWrapper'
@@ -6,6 +9,45 @@ const NodeCtor = globalThis?.Node ?? null
 
 function getCloseButton(documentRef) {
 	return documentRef?.getElementById?.(MOBILE_MAIN_CLOSE_BUTTON_ID) ?? null
+}
+
+function applyActionLabel(button, label, documentRef) {
+	const doc = documentRef ?? globalThis.document
+	if (!(button instanceof HTMLElement) || !doc || !label) return
+	button.dataset.label = label
+	let labelNode = button.querySelector('.mobile-chat-header__action-label')
+	if (!(labelNode instanceof HTMLElement)) {
+		labelNode = doc.createElement('span')
+		labelNode.className = 'mobile-chat-header__action-label'
+		button.append(labelNode)
+	}
+	labelNode.textContent = label
+}
+
+function ensureActionIconWrapper(button, { iconMarkup = '', document: documentRef } = {}) {
+	const doc = documentRef ?? globalThis.document
+	if (!(button instanceof HTMLElement) || !doc) return null
+
+	let iconWrapper = button.querySelector('.mobile-chat-header__action-icon')
+	if (!(iconWrapper instanceof HTMLElement)) {
+		iconWrapper = doc.createElement('div')
+		iconWrapper.className = 'mobile-chat-header__action-icon'
+		const existingIcon = button.querySelector('svg')
+		if (existingIcon) {
+			iconWrapper.append(existingIcon)
+		} else if (iconMarkup) {
+			iconWrapper.innerHTML = iconMarkup
+		}
+		button.prepend(iconWrapper)
+	} else {
+		if (iconMarkup && iconWrapper.childElementCount === 0) {
+			iconWrapper.innerHTML = iconMarkup
+		}
+		if (button.firstChild !== iconWrapper) {
+			button.insertBefore(iconWrapper, button.firstChild)
+		}
+	}
+	return iconWrapper
 }
 
 function cloneButton({ document: documentRef, template, id, fallbackLabel }) {
@@ -24,11 +66,17 @@ function cloneButton({ document: documentRef, template, id, fallbackLabel }) {
 	button.id = id
 	button.type = 'button'
 	button.classList.add('icon-button', 'mobile-chat-header__action')
-	const title = template instanceof HTMLElement && template.title ? template.title : fallbackLabel
-	if (title) {
-		button.title = title
-		button.setAttribute('aria-label', title)
+	const templateLabel =
+		template instanceof HTMLElement
+			? template.getAttribute('aria-label') || template.title
+			: ''
+	const label = templateLabel || fallbackLabel || ''
+	if (label) {
+		button.title = label
+		button.setAttribute('aria-label', label)
+		applyActionLabel(button, label, doc)
 	}
+	ensureActionIconWrapper(button, { document: doc })
 	return button
 }
 
@@ -70,6 +118,7 @@ export function createMobileChatUiController({
 	primaryBarLeft,
 	rightSidebar,
 	subscribeCharacterDisplay,
+	sidebarPanels,
 } = {}) {
 	const doc = documentRef ?? globalThis.document
 	if (!doc) {
@@ -85,6 +134,7 @@ export function createMobileChatUiController({
 	const formShellWrapper = doc.createElement('div')
 	formShellWrapper.id = MOBILE_FORM_SHELL_WRAPPER_ID
 	formShellWrapper.className = 'mobile-form-shell-wrapper'
+	const sendFormLayout = createMobileSendFormLayout({ document: doc })
 
 	const identityButton = doc.createElement('button')
 	identityButton.id = 'mobileCharacterIdentity'
@@ -122,6 +172,107 @@ export function createMobileChatUiController({
 
 	const actionsContainer = doc.createElement('div')
 	actionsContainer.className = 'mobile-chat-header__actions'
+	const navActionsContainer = doc.createElement('div')
+	navActionsContainer.className = 'mobile-chat-header__actions-nav'
+	actionsContainer.append(navActionsContainer)
+
+	const navIconMap = (() => {
+		const sections = getNavSectionsWithIcons()
+		const map = new Map()
+		;['top', 'middle', 'bottom'].forEach(key => {
+			;(sections?.[key] || []).forEach(item => {
+				if (item?.id && typeof item.iconMarkup === 'string') {
+					map.set(item.id, item.iconMarkup)
+				}
+			})
+		})
+		return map
+	})()
+
+	const findNavButtonTemplate = tabId =>
+		doc?.querySelector?.(`#sidebarNavRail [data-tab-id="${tabId}"]`) ?? null
+
+	const createNavActionButton = (tabId, label) => {
+		const template = findNavButtonTemplate(tabId)
+		const iconMarkup = navIconMap.get(tabId)
+		if (template) {
+			const button = cloneButton({
+				document: doc,
+				template,
+				id: `mobile${tabId.replace(/(^|[-_])(\w)/g, (_, _sep, c) => c.toUpperCase())}Button`,
+				fallbackLabel: label,
+			})
+			ensureActionIconWrapper(button, { document: doc })
+			if (label) {
+				button.title = label
+				button.setAttribute('aria-label', label)
+				applyActionLabel(button, label, doc)
+			}
+			return button
+		}
+
+		if (!iconMarkup) {
+			const button = cloneButton({
+				document: doc,
+				template: null,
+				id: `mobile${tabId.replace(/(^|[-_])(\w)/g, (_, _sep, c) => c.toUpperCase())}Button`,
+				fallbackLabel: label,
+			})
+			ensureActionIconWrapper(button, { document: doc })
+			if (label) {
+				button.title = label
+				button.setAttribute('aria-label', label)
+				applyActionLabel(button, label, doc)
+			}
+			return button
+		}
+
+		const button = doc.createElement('button')
+		button.type = 'button'
+		button.id = `mobile${tabId.replace(/(^|[-_])(\w)/g, (_, _sep, c) => c.toUpperCase())}Button`
+		button.classList.add('icon-button', 'mobile-chat-header__action')
+		if (label) {
+			button.title = label
+			button.setAttribute('aria-label', label)
+			applyActionLabel(button, label, doc)
+		}
+		ensureActionIconWrapper(button, { iconMarkup, document: doc })
+		return button
+	}
+
+	const mobileWorldInfoButton = sidebarPanels?.hasPanel?.('world-info')
+		? createNavActionButton('world-info', 'Lorebook')
+		: null
+
+	const mobileAiSettingsButton = sidebarPanels?.hasPanel?.('ai-settings')
+		? createNavActionButton('ai-settings', 'AI Settings')
+		: null
+
+	const mobileCharacterManageButton = sidebarPanels?.hasPanel?.('character-management')
+		? createNavActionButton('character-management', 'Character')
+		: null
+
+	const refreshButton = (() => {
+		const button = doc.createElement('button')
+		button.type = 'button'
+		button.id = 'mobileRefreshButton'
+		button.classList.add('icon-button', 'mobile-chat-header__action')
+		const label = 'Refresh'
+		button.title = label
+		button.setAttribute('aria-label', label)
+		applyActionLabel(button, label, doc)
+		const iconMarkup =
+			'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-refresh-ccw-icon lucide-refresh-ccw"><path d="M3 2v6h6"/><path d="M21 12a9 9 0 0 0-9-9 9.74 9.74 0 0 0-6.21 2.24L3 8"/><path d="M21 22v-6h-6"/><path d="M3 12a9 9 0 0 0 9 9 9.74 9.74 0 0 0 6.21-2.24L21 16"/></svg>'
+		ensureActionIconWrapper(button, { iconMarkup, document: doc })
+		button.addEventListener('click', event => {
+			event.preventDefault()
+			const reload = globalThis?.location?.reload
+			if (typeof reload === 'function') {
+				reload.call(globalThis.location)
+			}
+		})
+		return button
+	})()
 
 	const mobileLoreButton = cloneButton({
 		document: doc,
@@ -135,20 +286,40 @@ export function createMobileChatUiController({
 		id: 'mobileChatInfoButton',
 		fallbackLabel: 'Info',
 	})
+	ensureActionIconWrapper(mobileLoreButton, { document: doc })
+	ensureActionIconWrapper(mobileChatInfoButton, { document: doc })
 
 	const mobileLoreBadge = mobileLoreButton?.querySelector('.lore-badge') ?? null
 	if (mobileLoreBadge instanceof HTMLElement) {
 		mobileLoreBadge.style.display = 'none'
 	}
 
-	const resizeButtonIcon = button => {
-		if (!(button instanceof HTMLElement)) return
-		const icon = button.querySelector('svg')
-		if (!icon) return
-		icon.setAttribute('width', '20')
-		icon.setAttribute('height', '20')
-		icon.style.width = '20px'
-		icon.style.height = '20px'
+	if (mobileWorldInfoButton) {
+		mobileWorldInfoButton.addEventListener('click', event => {
+			event.preventDefault()
+			sidebarPanels?.open?.('world-info')
+		})
+		navActionsContainer.append(mobileWorldInfoButton)
+	}
+
+	if (mobileAiSettingsButton) {
+		mobileAiSettingsButton.addEventListener('click', event => {
+			event.preventDefault()
+			sidebarPanels?.open?.('ai-settings')
+		})
+		navActionsContainer.append(mobileAiSettingsButton)
+	}
+
+	if (mobileCharacterManageButton) {
+		mobileCharacterManageButton.addEventListener('click', event => {
+			event.preventDefault()
+			sidebarPanels?.open?.('character-management')
+		})
+		navActionsContainer.append(mobileCharacterManageButton)
+	}
+
+	if (refreshButton) {
+		navActionsContainer.append(refreshButton)
 	}
 
 	if (mobileLoreButton) {
@@ -156,7 +327,6 @@ export function createMobileChatUiController({
 			event.preventDefault()
 			rightSidebar?.toggleRightSidebar?.('lore')
 		})
-		resizeButtonIcon(mobileLoreButton)
 		actionsContainer.append(mobileLoreButton)
 	}
 
@@ -165,7 +335,6 @@ export function createMobileChatUiController({
 			event.preventDefault()
 			rightSidebar?.toggleRightSidebar?.('chatInfo')
 		})
-		resizeButtonIcon(mobileChatInfoButton)
 		actionsContainer.append(mobileChatInfoButton)
 	}
 
@@ -214,10 +383,57 @@ export function createMobileChatUiController({
 
 	let latestDisplayState = null
 	let isMobileLayoutActive = false
+	let navActionsHostObserver = null
 	let originalFormParent = null
 	let originalFormNextSibling = null
 	let headerHost = null
 	let isFileNameVisible = true
+
+	const resolveNavActionsHost = () => {
+		const host = doc.getElementById(SEND_FORM_MORE_GENERAL_HOST_ID)
+		return host instanceof HTMLElement ? host : null
+	}
+
+	const attachNavActionsTo = target => {
+		const hasNavActions = navActionsContainer.childElementCount > 0
+		const destination = target instanceof HTMLElement && hasNavActions ? target : actionsContainer
+
+		if (destination === actionsContainer) {
+			if (navActionsContainer.parentNode !== actionsContainer || actionsContainer.firstChild !== navActionsContainer) {
+				actionsContainer.prepend(navActionsContainer)
+			}
+		} else if (navActionsContainer.parentNode !== destination) {
+			destination.append(navActionsContainer)
+		}
+	}
+
+	const syncNavActionsHost = () => {
+		if (!navActionsContainer.childElementCount || !isMobileLayoutActive) {
+			attachNavActionsTo(actionsContainer)
+			return
+		}
+		const nextHost = resolveNavActionsHost()
+		if (nextHost) {
+			attachNavActionsTo(nextHost)
+			return
+		}
+		attachNavActionsTo(actionsContainer)
+	}
+
+	const startNavActionsObserver = () => {
+		if (navActionsHostObserver || !doc?.body || !navActionsContainer.childElementCount) return
+		navActionsHostObserver = new MutationObserver(() => {
+			syncNavActionsHost()
+		})
+		navActionsHostObserver.observe(doc.body, { childList: true, subtree: true })
+	}
+
+	const stopNavActionsObserver = () => {
+		if (navActionsHostObserver) {
+			navActionsHostObserver.disconnect()
+			navActionsHostObserver = null
+		}
+	}
 
 	function renderDisplayState(state) {
 		if (!state) return
@@ -274,7 +490,7 @@ export function createMobileChatUiController({
 			? subscribeCharacterDisplay(state => {
 					latestDisplayState = state
 					if (isMobileLayoutActive) renderDisplayState(state)
-			  })
+			})
 			: null
 
 	function ensureChatFileNameInBar() {
@@ -326,6 +542,7 @@ export function createMobileChatUiController({
 	function mountMobileRegion() {
 		const formShell = ensureWrapperWithForm()
 		if (!formShell) return
+		sendFormLayout?.mount?.(formShell)
 	}
 
 	function restoreFormShell() {
@@ -345,6 +562,7 @@ export function createMobileChatUiController({
 	}
 
 	function unmountMobileRegion() {
+		sendFormLayout?.unmount?.()
 		if (header.isConnected) header.remove()
 		restoreFormShell()
 		if (formShellWrapper.isConnected) formShellWrapper.remove()
@@ -357,11 +575,18 @@ export function createMobileChatUiController({
 		isMobileLayoutActive = true
 		ensureChatFileNameInBar()
 		mountMobileRegion()
+		if (navActionsContainer.childElementCount > 0) {
+			syncNavActionsHost()
+			startNavActionsObserver()
+		}
 		if (latestDisplayState) renderDisplayState(latestDisplayState)
 	}
 
 	function exitMobileLayout() {
 		isMobileLayoutActive = false
+		stopNavActionsObserver()
+		attachNavActionsTo(actionsContainer)
+		sidebarPanels?.close?.()
 		unmountMobileRegion()
 	}
 
@@ -389,6 +614,9 @@ export function createMobileChatUiController({
 		},
 		destroy: () => {
 			unsubscribeCharacterDisplay?.()
+			sidebarPanels?.close?.()
+			stopNavActionsObserver()
+			attachNavActionsTo(actionsContainer)
 			unmountMobileRegion()
 		},
 	}

@@ -3,7 +3,7 @@ import { createLorePanelController, buildLoreUI } from '../panels/index.js'
 import {
 	hydrateAiSettingsTab as hydrateAiSettingsTabFeature,
 	DRAWER_MAPPINGS,
-} from '@/packages/features/ai-settings/panel/aiSettingsPanel.js'
+} from '@/packages/st-surfaces/ai-settings/index.js'
 import { createSecondaryTabs } from '@/packages/ui-kit/dom/components/index.js'
 import { portDrawerInto } from '@/packages/ui-kit/dom/utils/drawers.js'
 import { isMobileLayoutActive } from '@/app/mobile/state/layout.js'

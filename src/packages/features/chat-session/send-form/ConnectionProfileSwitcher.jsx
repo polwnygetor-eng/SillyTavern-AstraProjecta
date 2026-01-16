@@ -10,9 +10,9 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from '@/components/ui/astra/dropdownMenu.js'
-import { MOBILE_MEDIA_QUERY } from '@/app/mobile/utils/device.js'
+import { MOBILE_MEDIA_QUERY } from '@/packages/core/utils/device.js'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { getGeneratingApi } from '../../../../../../../../../../script.js'
+import { getGeneratingApi } from '../../../../../../../../../script.js'
 
 const SelectCtor = typeof HTMLSelectElement === 'function' ? HTMLSelectElement : null
 
