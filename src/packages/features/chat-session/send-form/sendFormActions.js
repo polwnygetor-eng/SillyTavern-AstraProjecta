@@ -9,7 +9,6 @@ import {
 	StepForward,
 	VenetianMask,
 } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import { ensureSendFormPanel } from '@/packages/ui-kit/dom/sendFormPanel.js'
 
 const enqueueMicrotask =
@@ -127,13 +126,20 @@ function SendFormAction({
 	target,
 	Icon,
 	label,
-	clickMode,
 	visibilityMode,
-	className,
 	trackExpanded = false,
 }) {
 	const [state, setState] = React.useState(() => readButtonState(target, visibilityMode, trackExpanded))
 	const doc = target?.ownerDocument
+
+	React.useEffect(() => {
+		if (!(target instanceof HTMLElement)) return
+		if (label) {
+			target.setAttribute('aria-label', label)
+		} else {
+			target.removeAttribute('aria-label')
+		}
+	}, [target, label])
 
 	React.useEffect(() => {
 		setState(readButtonState(target, visibilityMode, trackExpanded))
@@ -270,20 +276,7 @@ function SendFormAction({
 		}
 	}, [target, trackExpanded, visibilityMode, doc])
 
-	const ariaLabel = label || undefined
-
-	return (
-		<button
-			type="button"
-			className={cn('astra-send-action__button', className)}
-			disabled={state.isDisabled}
-			aria-label={ariaLabel}
-			aria-expanded={trackExpanded ? state.isExpanded : undefined}
-			tabIndex={clickMode === 'proxy' ? undefined : -1}
-		>
-			<Icon aria-hidden="true" className="astra-send-action__icon" />
-		</button>
-	)
+	return <Icon aria-hidden="true" className="astra-send-action__icon" />
 }
 
 export function initializeSendFormActions({ document }) {
@@ -316,7 +309,14 @@ export function initializeSendFormActions({ document }) {
 
 			if (!buttonRoots.has(config.id)) {
 				stripLegacyIconClasses(target)
-				target.classList.add('astra-send-form-action', `astra-send-form-action--${config.slot}`)
+				target.classList.add(
+					'astra-send-form-action',
+					`astra-send-form-action--${config.slot}`,
+					'astra-send-action__button',
+				)
+				if (config.className) {
+					target.classList.add(config.className)
+				}
 				target.setAttribute('data-astra-send-action', config.id)
 				if (config.trackExpanded && !target.dataset.astraExpanded) {
 					const initialExpanded = target.getAttribute('aria-expanded') === 'true'
@@ -340,9 +340,7 @@ export function initializeSendFormActions({ document }) {
 					target={target}
 					Icon={config.icon}
 					label={label}
-					clickMode={config.clickMode}
 					visibilityMode={config.visibilityMode}
-					className={config.className}
 					trackExpanded={config.trackExpanded}
 				/>,
 			)

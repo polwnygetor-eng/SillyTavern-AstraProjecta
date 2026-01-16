@@ -60073,7 +60073,6 @@ const VenetianMask = createLucideIcon("venetian-mask", venetian_mask_iconNode);
 
 
 
-
 const sendFormActions_enqueueMicrotask = typeof queueMicrotask === 'function' ? queueMicrotask : cb => Promise.resolve().then(cb);
 const BUTTON_CONFIG = [{
   id: 'options_button',
@@ -60163,13 +60162,19 @@ function SendFormAction(_ref) {
     target,
     Icon,
     label,
-    clickMode,
     visibilityMode,
-    className,
     trackExpanded = false
   } = _ref;
   const [state, setState] = react.useState(() => readButtonState(target, visibilityMode, trackExpanded));
   const doc = target === null || target === void 0 ? void 0 : target.ownerDocument;
+  react.useEffect(() => {
+    if (!(target instanceof HTMLElement)) return;
+    if (label) {
+      target.setAttribute('aria-label', label);
+    } else {
+      target.removeAttribute('aria-label');
+    }
+  }, [target, label]);
   react.useEffect(() => {
     setState(readButtonState(target, visibilityMode, trackExpanded));
     if (!(target instanceof HTMLElement)) return undefined;
@@ -60272,18 +60277,9 @@ function SendFormAction(_ref) {
       menuObserver.disconnect();
     };
   }, [target, trackExpanded, visibilityMode, doc]);
-  const ariaLabel = label || undefined;
-  return /*#__PURE__*/(0,jsx_runtime.jsx)("button", {
-    type: "button",
-    className: utils_cn('astra-send-action__button', className),
-    disabled: state.isDisabled,
-    "aria-label": ariaLabel,
-    "aria-expanded": trackExpanded ? state.isExpanded : undefined,
-    tabIndex: clickMode === 'proxy' ? undefined : -1,
-    children: /*#__PURE__*/(0,jsx_runtime.jsx)(Icon, {
-      "aria-hidden": "true",
-      className: "astra-send-action__icon"
-    })
+  return /*#__PURE__*/(0,jsx_runtime.jsx)(Icon, {
+    "aria-hidden": "true",
+    className: "astra-send-action__icon"
   });
 }
 function initializeSendFormActions(_ref2) {
@@ -60311,7 +60307,10 @@ function initializeSendFormActions(_ref2) {
       }
       if (!buttonRoots.has(config.id)) {
         stripLegacyIconClasses(target);
-        target.classList.add('astra-send-form-action', "astra-send-form-action--".concat(config.slot));
+        target.classList.add('astra-send-form-action', "astra-send-form-action--".concat(config.slot), 'astra-send-action__button');
+        if (config.className) {
+          target.classList.add(config.className);
+        }
         target.setAttribute('data-astra-send-action', config.id);
         if (config.trackExpanded && !target.dataset.astraExpanded) {
           const initialExpanded = target.getAttribute('aria-expanded') === 'true' || target.getAttribute('aria-pressed') === 'true';
@@ -60334,9 +60333,7 @@ function initializeSendFormActions(_ref2) {
         target: target,
         Icon: config.icon,
         label: label,
-        clickMode: config.clickMode,
         visibilityMode: config.visibilityMode,
-        className: config.className,
         trackExpanded: config.trackExpanded
       }));
     });
