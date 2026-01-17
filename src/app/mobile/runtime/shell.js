@@ -12,6 +12,9 @@ import { createMobileOverlayHosts, createMobileMainCloseButton, createMobileNavR
 import { getMobileMediaQuery, isMobile } from '../utils/index.js'
 
 const MAIN_AREA_TAB_IDS = new Set(['home'])
+const POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing'
+const POPUP_CLOSE_GUARD_MS = 200
+const LEGACY_POPUP_CLOSE_SELECTOR = '#dialogue_popup_ok, #dialogue_popup_cancel, #character_cross'
 
 export function createMobileShellRuntime({
 	appWrapper,
@@ -37,6 +40,7 @@ export function createMobileShellRuntime({
 	})
 	const syncMainVisibility = layoutState.syncMainVisibility
 	const documentRef = globalThis.document ?? null
+	let popupCloseGuardTimeout = null
 	const getActiveNavTab = () => {
 		if (!sidebarNavStore || typeof sidebarNavStore.getSnapshot !== 'function') {
 			return null
@@ -55,6 +59,26 @@ export function createMobileShellRuntime({
 		if (typeof setMobileMainVisiblePreference === 'function') {
 			setMobileMainVisiblePreference(visible)
 		}
+	}
+	const applyPopupCloseGuard = () => {
+		if (!documentRef?.body) return
+		if (!isMobileLayoutActive()) return
+		documentRef.body.classList.add(POPUP_CLOSE_GUARD_CLASS)
+		if (popupCloseGuardTimeout) {
+			clearTimeout(popupCloseGuardTimeout)
+		}
+		popupCloseGuardTimeout = setTimeout(() => {
+			documentRef.body.classList.remove(POPUP_CLOSE_GUARD_CLASS)
+			popupCloseGuardTimeout = null
+		}, POPUP_CLOSE_GUARD_MS)
+	}
+	const clearPopupCloseGuard = () => {
+		if (!documentRef?.body) return
+		if (popupCloseGuardTimeout) {
+			clearTimeout(popupCloseGuardTimeout)
+			popupCloseGuardTimeout = null
+		}
+		documentRef.body.classList.remove(POPUP_CLOSE_GUARD_CLASS)
 	}
 	const shouldShowMainAreaOnMobile = () => {
 		const activeChatId = typeof getCurrentChatId === 'function' ? getCurrentChatId() : null
@@ -94,6 +118,31 @@ export function createMobileShellRuntime({
 		hideMainArea()
 		if (persistPreference) {
 			persistMobileMainVisiblePreference(false)
+		}
+	}
+	const attachPopupCloseGuard = () => {
+		if (!documentRef || typeof documentRef.addEventListener !== 'function') return () => {}
+		const onDialogClose = event => {
+			const target = event?.target
+			const dialogCtor = globalThis.HTMLDialogElement
+			if (!target || (dialogCtor && !(target instanceof dialogCtor))) return
+			if (!(target instanceof Element)) return
+			if (target.tagName !== 'DIALOG' || !target.classList.contains('popup')) return
+			applyPopupCloseGuard()
+		}
+		const onLegacyPopupClick = event => {
+			const target = event?.target instanceof Element ? event.target : null
+			if (!target) return
+			if (!target.closest(LEGACY_POPUP_CLOSE_SELECTOR)) return
+			applyPopupCloseGuard()
+		}
+		documentRef.addEventListener('close', onDialogClose, true)
+		documentRef.addEventListener('cancel', onDialogClose, true)
+		documentRef.addEventListener('click', onLegacyPopupClick, true)
+		return () => {
+			documentRef.removeEventListener('close', onDialogClose, true)
+			documentRef.removeEventListener('cancel', onDialogClose, true)
+			documentRef.removeEventListener('click', onLegacyPopupClick, true)
 		}
 	}
 
@@ -253,6 +302,7 @@ export function createMobileShellRuntime({
 		document.body.classList.remove(MOBILE_LAYOUT_CLASS)
 		document.body.classList.remove(MOBILE_MAIN_VISIBLE_CLASS)
 		autoShowMainAreaPending = false
+		clearPopupCloseGuard()
 		resetMainArea()
 		sidebarNavStore?.setIsExpanded(!document.body.classList.contains('sidebar-fully-collapsed'))
 	}
@@ -371,6 +421,7 @@ export function createMobileShellRuntime({
 	}
 
 	attachHomeRouteVisibility()
+	attachPopupCloseGuard()
 
 	return {
 		mount,

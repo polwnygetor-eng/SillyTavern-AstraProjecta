@@ -6,7 +6,7 @@
     "js": "dist/index.js",
     "css": "dist/style.css",
     "author": "Rivelle <rivelle.days@gmail.com>",
-    "version": "0.0.5",
+    "version": "0.0.6",
     "homePage": "https://github.com/RivelleDays/SillyTavern-AstraProjecta",
     "auto_update": true
 }

@@ -102,6 +102,7 @@ Idempotency
   - `hideMobileMainArea()` removes the class, flips ARIA state, and ensures sidebar interaction.
   - `resetMobileMainArea()` clears both ARIA attributes and visible class.
   - `mobileMainVisible` (global state) can be persisted to keep the sidebar visible on mobile entry even when a chat is active.
+  - `astra-mobile-popup-closing` briefly applies after ST popup close events to prevent Vaul drawers from dismissing.
 - Close button
   - Inserted only when mobile layout is active; clicking it triggers `hideMainArea()`.
 - Gestures

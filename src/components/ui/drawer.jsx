@@ -4,17 +4,33 @@ import { Drawer as DrawerPrimitive } from "vaul";
 import { cn } from "@/lib/utils";
 
 const POPUP_SELECTOR = 'dialog.popup[open], dialog.popup[opening]'
+const POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing'
+const LEGACY_POPUP_IDS = ['shadow_popup', 'bulk_tag_shadow_popup']
 
 const isStPopupOpen = () => {
   if (typeof document === 'undefined') return false
   return Boolean(document.querySelector(POPUP_SELECTOR))
 }
 
+const isLegacyPopupOpen = () => {
+  if (typeof document === 'undefined') return false
+  return LEGACY_POPUP_IDS.some(id => {
+    const popup = document.getElementById(id)
+    if (!popup) return false
+    return popup.style?.display === 'block'
+  })
+}
+
+const isStPopupClosing = () => {
+  if (typeof document === 'undefined') return false
+  return Boolean(document.body?.classList.contains(POPUP_CLOSE_GUARD_CLASS))
+}
+
 const shouldBlockDrawerClose = () => {
   if (typeof document === 'undefined') return false
   const body = document.body
   if (!body || !body.classList.contains('astra-mobile-layout')) return false
-  return isStPopupOpen()
+  return isStPopupOpen() || isLegacyPopupOpen() || isStPopupClosing()
 }
 
 const Drawer = ({ autoFocus = true, onOpenChange, ...props }) => {

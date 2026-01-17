@@ -32136,15 +32136,31 @@ function drawer_objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; v
 
 
 const POPUP_SELECTOR = 'dialog.popup[open], dialog.popup[opening]';
+const POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing';
+const LEGACY_POPUP_IDS = ['shadow_popup', 'bulk_tag_shadow_popup'];
 const isStPopupOpen = () => {
   if (typeof document === 'undefined') return false;
   return Boolean(document.querySelector(POPUP_SELECTOR));
+};
+const isLegacyPopupOpen = () => {
+  if (typeof document === 'undefined') return false;
+  return LEGACY_POPUP_IDS.some(id => {
+    var _popup$style;
+    const popup = document.getElementById(id);
+    if (!popup) return false;
+    return ((_popup$style = popup.style) === null || _popup$style === void 0 ? void 0 : _popup$style.display) === 'block';
+  });
+};
+const isStPopupClosing = () => {
+  var _document$body;
+  if (typeof document === 'undefined') return false;
+  return Boolean((_document$body = document.body) === null || _document$body === void 0 ? void 0 : _document$body.classList.contains(POPUP_CLOSE_GUARD_CLASS));
 };
 const shouldBlockDrawerClose = () => {
   if (typeof document === 'undefined') return false;
   const body = document.body;
   if (!body || !body.classList.contains('astra-mobile-layout')) return false;
-  return isStPopupOpen();
+  return isStPopupOpen() || isLegacyPopupOpen() || isStPopupClosing();
 };
 const drawer_Drawer = _ref => {
   let {
@@ -58136,6 +58152,9 @@ function createMobileNavRail() {
 
 
 const MAIN_AREA_TAB_IDS = new Set(['home']);
+const shell_POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing';
+const POPUP_CLOSE_GUARD_MS = 200;
+const LEGACY_POPUP_CLOSE_SELECTOR = '#dialogue_popup_ok, #dialogue_popup_cancel, #character_cross';
 function createMobileShellRuntime(_ref) {
   var _globalThis$document, _leftSidebar$querySel, _leftSidebar$querySel2;
   let {
@@ -58166,6 +58185,7 @@ function createMobileShellRuntime(_ref) {
   });
   const syncMainVisibility = layoutState.syncMainVisibility;
   const documentRef = (_globalThis$document = globalThis.document) !== null && _globalThis$document !== void 0 ? _globalThis$document : null;
+  let popupCloseGuardTimeout = null;
   const getActiveNavTab = () => {
     var _snapshot$activeTab;
     if (!sidebarNavStore || typeof sidebarNavStore.getSnapshot !== 'function') {
@@ -58188,6 +58208,26 @@ function createMobileShellRuntime(_ref) {
     if (typeof setMobileMainVisiblePreference === 'function') {
       setMobileMainVisiblePreference(visible);
     }
+  };
+  const applyPopupCloseGuard = () => {
+    if (!(documentRef !== null && documentRef !== void 0 && documentRef.body)) return;
+    if (!isMobileLayoutActive()) return;
+    documentRef.body.classList.add(shell_POPUP_CLOSE_GUARD_CLASS);
+    if (popupCloseGuardTimeout) {
+      clearTimeout(popupCloseGuardTimeout);
+    }
+    popupCloseGuardTimeout = setTimeout(() => {
+      documentRef.body.classList.remove(shell_POPUP_CLOSE_GUARD_CLASS);
+      popupCloseGuardTimeout = null;
+    }, POPUP_CLOSE_GUARD_MS);
+  };
+  const clearPopupCloseGuard = () => {
+    if (!(documentRef !== null && documentRef !== void 0 && documentRef.body)) return;
+    if (popupCloseGuardTimeout) {
+      clearTimeout(popupCloseGuardTimeout);
+      popupCloseGuardTimeout = null;
+    }
+    documentRef.body.classList.remove(shell_POPUP_CLOSE_GUARD_CLASS);
   };
   const shouldShowMainAreaOnMobile = () => {
     const activeChatId = typeof getCurrentChatId === 'function' ? getCurrentChatId() : null;
@@ -58240,6 +58280,31 @@ function createMobileShellRuntime(_ref) {
     if (persistPreference) {
       persistMobileMainVisiblePreference(false);
     }
+  };
+  const attachPopupCloseGuard = () => {
+    if (!documentRef || typeof documentRef.addEventListener !== 'function') return () => {};
+    const onDialogClose = event => {
+      const target = event === null || event === void 0 ? void 0 : event.target;
+      const dialogCtor = globalThis.HTMLDialogElement;
+      if (!target || dialogCtor && !(target instanceof dialogCtor)) return;
+      if (!(target instanceof Element)) return;
+      if (target.tagName !== 'DIALOG' || !target.classList.contains('popup')) return;
+      applyPopupCloseGuard();
+    };
+    const onLegacyPopupClick = event => {
+      const target = (event === null || event === void 0 ? void 0 : event.target) instanceof Element ? event.target : null;
+      if (!target) return;
+      if (!target.closest(LEGACY_POPUP_CLOSE_SELECTOR)) return;
+      applyPopupCloseGuard();
+    };
+    documentRef.addEventListener('close', onDialogClose, true);
+    documentRef.addEventListener('cancel', onDialogClose, true);
+    documentRef.addEventListener('click', onLegacyPopupClick, true);
+    return () => {
+      documentRef.removeEventListener('close', onDialogClose, true);
+      documentRef.removeEventListener('cancel', onDialogClose, true);
+      documentRef.removeEventListener('click', onLegacyPopupClick, true);
+    };
   };
   const mobileNavRail = createMobileNavRail({
     document: documentRef,
@@ -58385,6 +58450,7 @@ function createMobileShellRuntime(_ref) {
     document.body.classList.remove(MOBILE_LAYOUT_CLASS);
     document.body.classList.remove(MOBILE_MAIN_VISIBLE_CLASS);
     autoShowMainAreaPending = false;
+    clearPopupCloseGuard();
     resetMainArea();
     sidebarNavStore === null || sidebarNavStore === void 0 || sidebarNavStore.setIsExpanded(!document.body.classList.contains('sidebar-fully-collapsed'));
   }
@@ -58501,6 +58567,7 @@ function createMobileShellRuntime(_ref) {
     return () => {};
   }
   attachHomeRouteVisibility();
+  attachPopupCloseGuard();
   return {
     mount,
     unmount,
