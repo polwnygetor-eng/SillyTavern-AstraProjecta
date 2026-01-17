@@ -22,7 +22,7 @@
 .astra-send-form-more__tabs {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 12px;
 	color: var(--color-base);
 }
 
@@ -141,8 +141,9 @@
 	right: -6px;
 	font-size: 0.6rem;
 	border-radius: 20px;
-	background: var(--accent-foreground);
-	color: var(--accent);
+	background: var(--popover-foreground);
+	color: var(--popover);
+    font-weight: var(--font-weight-semibold);
 	padding: 0 4px;
 	min-width: 16px;
 	height: 16px;

@@ -5,6 +5,7 @@
 @media screen and (max-width: 600px) {
     #chat {
         padding: 4px;
+        padding-bottom: 16px;
     }
 
     #form_sheld {

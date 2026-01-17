@@ -57387,7 +57387,10 @@ function createMobileChatUiController() {
   identityChevron.className = 'mobile-chat-header__identity-chevron';
   identityChevron.setAttribute('aria-hidden', 'true');
   identityChevron.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right-icon lucide-chevron-right"><path d="m9 18 6-6-6-6"/></svg>';
-  identityText.append(identityName, groupCount, identityChevron);
+  const identityMetaRow = doc.createElement('div');
+  identityMetaRow.className = 'mobile-chat-file-name__meta';
+  identityMetaRow.append(identityName, groupCount, identityChevron);
+  identityText.append(identityMetaRow);
   identityButton.append(avatarWrapper, identityText);
   const actionsContainer = doc.createElement('div');
   actionsContainer.className = 'mobile-chat-header__actions';
@@ -57490,28 +57493,57 @@ function createMobileChatUiController() {
     });
     return button;
   })();
-  const mobileLoreButton = cloneButton({
-    document: doc,
-    template: rightSidebar === null || rightSidebar === void 0 ? void 0 : rightSidebar.loreButton,
-    id: 'mobileLoreButton',
-    fallbackLabel: 'Lore'
-  });
   const mobileChatInfoButton = cloneButton({
     document: doc,
     template: rightSidebar === null || rightSidebar === void 0 ? void 0 : rightSidebar.chatInfoButton,
     id: 'mobileChatInfoButton',
-    fallbackLabel: 'Info'
+    fallbackLabel: 'Chat Info'
   });
-  ensureActionIconWrapper(mobileLoreButton, {
-    document: doc
+  const mobilePortraitButton = cloneButton({
+    document: doc,
+    template: rightSidebar === null || rightSidebar === void 0 ? void 0 : rightSidebar.portraitButton,
+    id: 'mobilePortraitButton',
+    fallbackLabel: 'Portrait'
+  });
+  const mobileLoreButton = cloneButton({
+    document: doc,
+    template: rightSidebar === null || rightSidebar === void 0 ? void 0 : rightSidebar.loreButton,
+    id: 'mobileLoreButton',
+    fallbackLabel: 'Lore Info'
+  });
+  const mobileBackgroundButton = cloneButton({
+    document: doc,
+    template: rightSidebar === null || rightSidebar === void 0 ? void 0 : rightSidebar.backgroundButton,
+    id: 'mobileBackgroundButton',
+    fallbackLabel: 'Backgrounds'
   });
   ensureActionIconWrapper(mobileChatInfoButton, {
     document: doc
   });
+  ensureActionIconWrapper(mobilePortraitButton, {
+    document: doc
+  });
+  ensureActionIconWrapper(mobileLoreButton, {
+    document: doc
+  });
+  ensureActionIconWrapper(mobileBackgroundButton, {
+    document: doc
+  });
   const mobileLoreBadge = (_mobileLoreButton$que = mobileLoreButton === null || mobileLoreButton === void 0 ? void 0 : mobileLoreButton.querySelector('.lore-badge')) !== null && _mobileLoreButton$que !== void 0 ? _mobileLoreButton$que : null;
-  if (mobileLoreBadge instanceof HTMLElement) {
-    mobileLoreBadge.style.display = 'none';
-  }
+  const applyMobileActionLabel = (button, label) => {
+    if (!(button instanceof HTMLElement) || !label) return;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    applyActionLabel(button, label, doc);
+  };
+  const handleMobileActionClick = (event, handler) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (typeof event.stopImmediatePropagation === 'function') {
+      event.stopImmediatePropagation();
+    }
+    handler === null || handler === void 0 || handler();
+  };
   if (mobileWorldInfoButton) {
     mobileWorldInfoButton.addEventListener('click', event => {
       var _sidebarPanels$open;
@@ -57539,23 +57571,47 @@ function createMobileChatUiController() {
   if (refreshButton) {
     navActionsContainer.append(refreshButton);
   }
-  if (mobileLoreButton) {
-    mobileLoreButton.addEventListener('click', event => {
-      var _rightSidebar$toggleR;
-      event.preventDefault();
-      rightSidebar === null || rightSidebar === void 0 || (_rightSidebar$toggleR = rightSidebar.toggleRightSidebar) === null || _rightSidebar$toggleR === void 0 || _rightSidebar$toggleR.call(rightSidebar, 'lore');
-    });
-    actionsContainer.append(mobileLoreButton);
-  }
   if (mobileChatInfoButton) {
+    applyMobileActionLabel(mobileChatInfoButton, 'Chat Info');
     mobileChatInfoButton.addEventListener('click', event => {
-      var _rightSidebar$toggleR2;
-      event.preventDefault();
-      rightSidebar === null || rightSidebar === void 0 || (_rightSidebar$toggleR2 = rightSidebar.toggleRightSidebar) === null || _rightSidebar$toggleR2 === void 0 || _rightSidebar$toggleR2.call(rightSidebar, 'chatInfo');
+      handleMobileActionClick(event, () => {
+        var _rightSidebar$toggleR;
+        return rightSidebar === null || rightSidebar === void 0 || (_rightSidebar$toggleR = rightSidebar.toggleRightSidebar) === null || _rightSidebar$toggleR === void 0 ? void 0 : _rightSidebar$toggleR.call(rightSidebar, 'chatInfo');
+      });
     });
-    actionsContainer.append(mobileChatInfoButton);
+    navActionsContainer.append(mobileChatInfoButton);
   }
-  header.append(identityButton, actionsContainer);
+  if (mobilePortraitButton) {
+    applyMobileActionLabel(mobilePortraitButton, 'Portrait');
+    mobilePortraitButton.addEventListener('click', event => {
+      handleMobileActionClick(event, () => {
+        var _rightSidebar$toggleR2;
+        return rightSidebar === null || rightSidebar === void 0 || (_rightSidebar$toggleR2 = rightSidebar.toggleRightSidebar) === null || _rightSidebar$toggleR2 === void 0 ? void 0 : _rightSidebar$toggleR2.call(rightSidebar, 'portrait');
+      });
+    });
+    navActionsContainer.append(mobilePortraitButton);
+  }
+  if (mobileLoreButton) {
+    applyMobileActionLabel(mobileLoreButton, 'Lore Info');
+    mobileLoreButton.addEventListener('click', event => {
+      handleMobileActionClick(event, () => {
+        var _rightSidebar$toggleR3;
+        return rightSidebar === null || rightSidebar === void 0 || (_rightSidebar$toggleR3 = rightSidebar.toggleRightSidebar) === null || _rightSidebar$toggleR3 === void 0 ? void 0 : _rightSidebar$toggleR3.call(rightSidebar, 'lore');
+      });
+    });
+    navActionsContainer.append(mobileLoreButton);
+  }
+  if (mobileBackgroundButton) {
+    applyMobileActionLabel(mobileBackgroundButton, 'Backgrounds');
+    mobileBackgroundButton.addEventListener('click', event => {
+      handleMobileActionClick(event, () => {
+        var _rightSidebar$toggleR4;
+        return rightSidebar === null || rightSidebar === void 0 || (_rightSidebar$toggleR4 = rightSidebar.toggleRightSidebar) === null || _rightSidebar$toggleR4 === void 0 ? void 0 : _rightSidebar$toggleR4.call(rightSidebar, 'backgrounds');
+      });
+    });
+    navActionsContainer.append(mobileBackgroundButton);
+  }
+  header.append(actionsContainer);
   if (typeof (rightSidebar === null || rightSidebar === void 0 ? void 0 : rightSidebar.registerEntityInfoTrigger) === 'function') {
     rightSidebar.registerEntityInfoTrigger(identityButton);
   }
@@ -57564,6 +57620,12 @@ function createMobileChatUiController() {
   }
   if (rightSidebar !== null && rightSidebar !== void 0 && rightSidebar.chatInfoButton && mobileChatInfoButton) {
     mirrorActiveState(rightSidebar.chatInfoButton, mobileChatInfoButton);
+  }
+  if (rightSidebar !== null && rightSidebar !== void 0 && rightSidebar.portraitButton && mobilePortraitButton) {
+    mirrorActiveState(rightSidebar.portraitButton, mobilePortraitButton);
+  }
+  if (rightSidebar !== null && rightSidebar !== void 0 && rightSidebar.backgroundButton && mobileBackgroundButton) {
+    mirrorActiveState(rightSidebar.backgroundButton, mobileBackgroundButton);
   }
   if (rightSidebar !== null && rightSidebar !== void 0 && rightSidebar.loreBadge && mobileLoreBadge) {
     mirrorBadge(rightSidebar.loreBadge, mobileLoreBadge);
@@ -57590,7 +57652,18 @@ function createMobileChatUiController() {
     mobileChatFileNameLabel = doc.createElement('span');
     mobileChatFileNameLabel.id = 'mobileChatFileNameLabel';
     mobileChatFileNameLabel.className = 'mobile-chat-file-name__label';
-    mobileChatFileName.append(mobileChatFileNameLabel);
+  }
+  if (!(mobileChatFileNameLabel instanceof HTMLElement)) {
+    mobileChatFileNameLabel = doc.createElement('span');
+    mobileChatFileNameLabel.id = 'mobileChatFileNameLabel';
+    mobileChatFileNameLabel.className = 'mobile-chat-file-name__label';
+  }
+  if (mobileChatFileNameLabel) {
+    mobileChatFileNameLabel.textContent = '';
+    identityText.append(mobileChatFileNameLabel);
+  }
+  if (mobileChatFileName instanceof HTMLElement) {
+    mobileChatFileName.replaceChildren(identityButton);
   }
   let latestDisplayState = null;
   let isMobileLayoutActive = false;

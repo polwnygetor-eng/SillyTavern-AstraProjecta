@@ -153,7 +153,14 @@
 .astra-chat-connection-trigger__icon .api-status-icon {
 	width: 14px;
 	height: 14px;
-	display: block;
+	display: block !important;
+	visibility: visible !important;
+}
+
+/* Keep the connection icon visible even when SillyTavern hides model icons globally. */
+body.no-modelIcons .astra-chat-connection-trigger__icon .icon-svg {
+	display: block !important;
+	visibility: visible !important;
 }
 
 .astra-chat-connection-trigger__icon .api-status-icon--offline {
@@ -487,7 +494,7 @@
 
 :root {
 	--astra-send-action-size: 32px;
-	--astra-send-action-size-mobile: 36px;
+	--astra-send-action-size-mobile: 40px;
 }
 
 #leftSendForm,
@@ -556,8 +563,8 @@
 }
 
 .astra-send-action__icon {
-	width: 18px;
-	height: 18px;
+	width: 20px;
+	height: 20px;
 	pointer-events: none;
 }
 
@@ -663,7 +670,7 @@
         clip-path: unset;
         background: var(--color-base-t5);
         border-radius: 20px;
-        padding: 6px 20px;
+        padding: 8px 20px;
         min-height: 36px;
         max-height: 50dvh;
         display: flex;
@@ -695,7 +702,6 @@ body.astra-mobile-layout #leftSendForm {
     opacity: 1;
     pointer-events: auto;
     transform: translateX(0);
-    transition: max-width 280ms ease;
 }
 
 body.astra-mobile-layout #leftSendFormToggle {
@@ -707,7 +713,6 @@ body.astra-mobile-layout #leftSendFormToggle {
     overflow: hidden;
     opacity: 0;
     pointer-events: none;
-    transition: max-width 280ms ease;
 }
 
 body.astra-mobile-layout #leftSendFormToggle .astra-send-form-toggle__button {
@@ -722,6 +727,11 @@ body.astra-mobile-layout #send_textarea {
     overflow: hidden;
     white-space: wrap;
     text-overflow: ellipsis;
+}
+
+body.astra-mobile-layout.astra-layout-input #form_sheld {
+    --safe-bottom: 0px;
+    padding-bottom: 12px;
 }
 
 body.astra-mobile-layout.astra-layout-input #send_textarea {

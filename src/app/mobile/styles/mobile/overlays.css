@@ -16,4 +16,16 @@
         height: calc(100vh - var(--mainTopBarHeight)) !important;
         height: calc(100dvh - var(--mainTopBarHeight)) !important;
     }
+
+    /* Let native ST popups capture input when a Vaul drawer is open. */
+    body.astra-mobile-layout:has(dialog.popup[open]) {
+        pointer-events: auto !important;
+    }
+
+    body.astra-mobile-layout:has(dialog.popup[open]) [data-vaul-overlay],
+    body.astra-mobile-layout:has(dialog.popup[open]) [data-vaul-drawer],
+    body.astra-mobile-layout:has(dialog.popup[open]) .astra-drawer__overlay,
+    body.astra-mobile-layout:has(dialog.popup[open]) .astra-drawer {
+        pointer-events: none !important;
+    }
 }

@@ -848,8 +848,9 @@ video {
     --blur-strong: 8px;
     --shadow-base: 0 1px 4px 0 var(--surface-base-t50);
     --text-shadow-base: 0 0 4px var(--surface-base-t50);
-
-    @media screen and (max-width: 600px) {
+}
+@media screen and (max-width: 600px) {
+    :root {
         --layout-shell-margin: 0;
         --content-padding-inline: var(--space-4);
         --mainTopBarHeight: 52px;
@@ -1990,6 +1991,9 @@ body.movingUI ::-webkit-scrollbar-thumb:vertical {
     max-height: var(--mainTopBarHeight);
     min-height: var(--mainTopBarHeight);
     padding: 0 12px;
+}
+body.astra-mobile-layout #primaryTopBar {
+    padding: 0 4px;
 }
 #primaryBarLeft,
 #primaryBarRight {
@@ -8024,11 +8028,11 @@ body.sidebar-expanded:has(#contentColumn[data-active-main="extensions"])
     height: 16px;
     padding: 0 4px;
     border-radius: 999px;
-    background: var(--SmartThemeQuoteColor);
-    color: #fff;
+    background: var(--popover-foreground);
+    color: var(--popover);
     font-size: 0.6rem;
     line-height: var(--text-xs--line-height);
-    font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-semibold);
     text-shadow: none;
     display: none;
     align-items: center;
@@ -9009,7 +9013,13 @@ body.waifuMode .zoomed_avatar,
 .astra-chat-connection-trigger__icon .api-status-icon {
 	width: 14px;
 	height: 14px;
-	display: block;
+	display: block !important;
+	visibility: visible !important;
+}
+/* Keep the connection icon visible even when SillyTavern hides model icons globally. */
+body.no-modelIcons .astra-chat-connection-trigger__icon .icon-svg {
+	display: block !important;
+	visibility: visible !important;
 }
 .astra-chat-connection-trigger__icon .api-status-icon--offline {
 	opacity: 0.75;
@@ -9297,7 +9307,7 @@ body.waifuMode .zoomed_avatar,
 }
 :root {
 	--astra-send-action-size: 32px;
-	--astra-send-action-size-mobile: 36px;
+	--astra-send-action-size-mobile: 40px;
 }
 #leftSendForm,
 #rightSendForm {
@@ -9356,8 +9366,8 @@ body.waifuMode .zoomed_avatar,
     background: var(--popover-foreground);
 }
 .astra-send-action__icon {
-	width: 18px;
-	height: 18px;
+	width: 20px;
+	height: 20px;
 	pointer-events: none;
 }
 .astra-send-action__button--more .astra-send-action__icon {
@@ -9460,7 +9470,7 @@ body.waifuMode .zoomed_avatar,
                 clip-path: unset;
         background: var(--color-base-t5);
         border-radius: 20px;
-        padding: 6px 20px;
+        padding: 8px 20px;
         min-height: 36px;
         max-height: 50dvh;
         display: flex;
@@ -9490,7 +9500,6 @@ body.astra-mobile-layout #leftSendForm {
     opacity: 1;
     pointer-events: auto;
     transform: translateX(0);
-    transition: max-width 280ms ease;
 }
 body.astra-mobile-layout #leftSendFormToggle {
     display: inline-flex;
@@ -9501,7 +9510,6 @@ body.astra-mobile-layout #leftSendFormToggle {
     overflow: hidden;
     opacity: 0;
     pointer-events: none;
-    transition: max-width 280ms ease;
 }
 body.astra-mobile-layout #leftSendFormToggle .astra-send-form-toggle__button {
     width: var(--astra-send-action-size-mobile);
@@ -9514,6 +9522,10 @@ body.astra-mobile-layout #send_textarea {
     overflow: hidden;
     white-space: wrap;
     text-overflow: ellipsis;
+}
+body.astra-mobile-layout.astra-layout-input #form_sheld {
+    --safe-bottom: 0px;
+    padding-bottom: 12px;
 }
 body.astra-mobile-layout.astra-layout-input #send_textarea {
     max-height: 20vh;
@@ -9555,7 +9567,7 @@ body.astra-mobile-layout.astra-layout-input #leftSendFormToggle {
 .astra-send-form-more__tabs {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 12px;
 	color: var(--color-base);
 }
 .astra-send-form-more__tabs[data-mobile-swipe="true"] {
@@ -9659,8 +9671,9 @@ body.astra-mobile-layout.astra-layout-input #leftSendFormToggle {
 	right: -6px;
 	font-size: 0.6rem;
 	border-radius: 20px;
-	background: var(--accent-foreground);
-	color: var(--accent);
+	background: var(--popover-foreground);
+	color: var(--popover);
+    font-weight: var(--font-weight-semibold);
 	padding: 0 4px;
 	min-width: 16px;
 	height: 16px;
@@ -9996,9 +10009,9 @@ body.no-tokenCount .astra-messageMeta__token {
 .astra-messageActions__rightDefault .astra-messageActions__nativeActionsHost { order: 3; }
 .astra-messageActions__rightDefault .astra-messageActions__swipeHost { order: 4; }
 .astra-messageActions__rightDefault svg {
-    width: 16px;
-    height: 16px;
-    stroke-width: 2.5;
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.25;
 }
 .astra-messageActions__nativeActionsHost {
     display: inline-flex;
@@ -10678,6 +10691,7 @@ body.astra-mobile-layout #sidebarFooter {
             var(--sidebarContentHeight) - var(--sidebarSecondaryTitleHeight) - var(--sidebarSecondaryTabsHeight) -
                 var(--sidebarTabFooterHeight)
         );
+        --mainTopBarHeight: 52px;
     }
 
     #astraMobileOverlayHost,
@@ -10967,6 +10981,7 @@ body.astra-mobile-layout #sidebarFooter {
 @media screen and (max-width: 600px) {
     #chat {
         padding: 4px;
+        padding-bottom: 16px;
     }
 
     #form_sheld {
@@ -10993,7 +11008,7 @@ body.astra-mobile-layout #sidebarFooter {
    ============================================================= */
 @media screen and (max-width: 600px) {
     #mobileChatHeader {
-        display: flex;
+        display: none;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
@@ -11161,34 +11176,123 @@ body.astra-mobile-layout #sidebarFooter {
     }
 
     body.astra-mobile-layout #primaryBarRight #loreButton,
-    body.astra-mobile-layout #primaryBarRight #chatInfoButton {
+    body.astra-mobile-layout #primaryBarRight #chatInfoButton,
+    body.astra-mobile-layout #primaryBarRight #backgroundButton,
+    body.astra-mobile-layout #primaryBarRight #portraitButton {
         display: none !important;
     }
 
     #mobileChatFileName {
         display: none;
         align-items: center;
-        gap: 6px;
+        gap: 10px;
         flex: 1 1 auto;
         min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
         color: var(--color-base);
     }
 
-    #mobileChatFileName svg {
-        width: 18px;
-        height: 18px;
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__identity {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 0;
+        margin: 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: var(--color-base-t10);
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__avatar img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: cover;
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__identity-text {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-file-name__meta {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__identity-name {
+        font-size: var(--text-base);
+        font-weight: var(--font-weight-semibold);
+        color: var(--color-base);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+        flex: 1 1 auto;
+        text-shadow: var(--text-shadow-base);
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__group-count {
+        display: none;
+        min-width: 22px;
+        height: 22px;
+        padding: 0 8px;
+        border-radius: var(--radius-full);
+        font-size: var(--text-xs);
+        line-height: var(--text-xs--line-height);
+        font-weight: var(--font-weight-semibold);
+        align-items: center;
+        justify-content: center;
+        background: var(--color-base-t10);
+        color: var(--color-base);
+        flex-shrink: 0;
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__group-count.is-visible {
+        display: inline-flex;
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__identity-chevron {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--color-base);
+        opacity: 0.7;
+        flex-shrink: 0;
+    }
+
+    body.astra-mobile-layout #mobileChatFileName .mobile-chat-header__identity-chevron svg {
+        width: var(--text-base);
+        height: var(--text-base);
     }
 
     #mobileChatFileName .mobile-chat-file-name__label {
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-        font-size: var(--text-sm);
+        font-size: 11px;
         font-weight: var(--font-weight-medium);
-        color: var(--color-base);
+        color: var(--color-muted);
+        max-width: 100%;
+        margin-top: -1px;
     }
 
     body.astra-mobile-layout #primaryBarLeft #mobileMainCloseButton {
@@ -11227,6 +11331,18 @@ body.astra-mobile-layout #sidebarFooter {
     #completion_prompt_manager_popup {
         height: calc(100vh - var(--mainTopBarHeight)) !important;
         height: calc(100dvh - var(--mainTopBarHeight)) !important;
+    }
+
+    /* Let native ST popups capture input when a Vaul drawer is open. */
+    body.astra-mobile-layout:has(dialog.popup[open]) {
+        pointer-events: auto !important;
+    }
+
+    body.astra-mobile-layout:has(dialog.popup[open]) [data-vaul-overlay],
+    body.astra-mobile-layout:has(dialog.popup[open]) [data-vaul-drawer],
+    body.astra-mobile-layout:has(dialog.popup[open]) .astra-drawer__overlay,
+    body.astra-mobile-layout:has(dialog.popup[open]) .astra-drawer {
+        pointer-events: none !important;
     }
 }
 /* =============================================================

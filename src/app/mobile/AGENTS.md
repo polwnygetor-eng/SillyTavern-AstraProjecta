@@ -16,7 +16,7 @@ This guide documents the mobile shell: how it mounts, how layout and visibility 
   - `state/layout.js` – DOM mutations for show/hide/reset main area and `isMobileLayoutActive()`.
 - UI helpers
   - `ui/elements.js` – `createMobileOverlayHosts()` for container nodes and `createMobileMainCloseButton()` for the header back button.
-  - `ui/mobileChatHeader.js` – Builds the mobile chat header, mirrors entity identity/lore/info controls, and temporarily wraps `#form_sheld` in `#mobileFormShellWrapper` while the mobile layout is active.
+  - `ui/mobileChatHeader.js` – Builds the mobile chat UI (keeps `#mobileChatHeader` as a hidden placeholder, mounts the identity trigger inside `#mobileChatFileName`, and mirrors nav actions into the send-form More panel), and temporarily wraps `#form_sheld` in `#mobileFormShellWrapper` while the mobile layout is active.
   - `ui/sendFormLayout.js` – Mobile-only send form layout controller (compact/input modes). Injects the chevron toggle next to `#leftSendForm`, toggles `body.astra-layout-input`, and cleans up on mobile exit.
   - `ui/mobileSidebarPanelsDrawer.js` – Ports desktop sidebar panels (AI Settings, Character Management, Worlds/Lorebooks) into a mobile drawer; preserves secondary tab headings/icons and guards the title slot.
 - Utilities
@@ -38,8 +38,8 @@ This guide documents the mobile shell: how it mounts, how layout and visibility 
   - Use `ensureAstraPortalHost()` (default id `astraPortalRoot`) for dropdowns/popovers/drawers so floating layers stay alive when `appWrapper` is hidden and content is moved under `#astraMobileOverlayHost`.
 - Buttons
   - `#mobileMainCloseButton` – Back/home icon button prepended to `primaryBarLeft` when in mobile.
-  - `#mobileChatHeader` – Mobile-only container that holds the cloned identity trigger plus lore/chat info buttons.
-  - `#mobileFormShellWrapper` – Gradient wrapper that nests `#mobileChatHeader` together with `#form_sheld` during mobile layout activation.
+  - `#mobileChatHeader` – Mobile-only placeholder container (currently hidden) retained for legacy layout; nav actions are rendered in the send-form More panel when available.
+  - `#mobileFormShellWrapper` – Gradient wrapper that nests `#mobileChatHeader` (hidden) together with `#form_sheld` during mobile layout activation.
   - `#mobileSidebarHeader` – Mobile-only sidebar header injected into the drawer; includes `.sidebar-header-title-slot` with `.sts-heading__icon` + `.sts-heading__label`.
 
 ## Public API Overview
@@ -94,7 +94,7 @@ Idempotency
 - Mount/unmount flow
   - When mobile media query matches, `mount()` moves `#leftSidebar` and `#contentColumn` into Astra mobile hosts and hides the original `#appWrapper`.
   - On desktop, `unmount()` returns nodes back to `#appWrapper` and clears mobile classes.
-  - `createMobileChatUiController()` clones the chat identity UI, inserts `#mobileChatHeader`, and restores `#form_sheld` to its original parent when the layout exits mobile mode.
+- `createMobileChatUiController()` clones the chat identity UI, mounts it inside `#mobileChatFileName`, keeps `#mobileChatHeader` hidden as a placeholder, and restores `#form_sheld` to its original parent when the layout exits mobile mode.
 - Visibility
   - `showMobileMainArea()` adds `astra-mobile-main-visible`, sets `#contentColumn[aria-hidden=false]` and `#leftSidebar[aria-hidden=true]`.
   - `hideMobileMainArea()` removes the class, flips ARIA state, and ensures sidebar interaction.
@@ -163,7 +163,7 @@ Idempotency
   - `utils/device.js` (media query)
   - `styles/mobile/*.css` (media rules)
   - Any logic/tests that depend on `MOBILE_LAYOUT_CLASS` / `MOBILE_MAIN_VISIBLE_CLASS`.
-- Chat header update: introduced `ui/mobileChatHeader.js` and `styles/mobile/chat-header.css`; mobile layout now wraps `#form_sheld` in `#mobileFormShellWrapper`, adds `#mobileChatHeader`, and mirrors lore/chat info buttons with 20px icons.
+- Chat header update: introduced `ui/mobileChatHeader.js` and `styles/mobile/chat-header.css`; mobile layout wraps `#form_sheld` in `#mobileFormShellWrapper`, keeps `#mobileChatHeader` hidden as a placeholder, and surfaces nav actions in the send-form More panel while identity appears inside `#mobileChatFileName`.
 - Nav rail behavior: mobile nav rail no longer forces the chat pane open; only workspace tabs reveal the main content area and repeated tab selections no-op.
 - Home tab placement: mobile nav rail moves the SillyTavern home tab into the visible middle row while keeping a single-row layout.
 - Primary bar cleanup: only `mobileMainCloseButton` remains as back control; chat header stays above the send form; home entity uses the standard heading (no extra bar). Quick-list dispatch still triggers `astra:home-route:entity-open` and route sync shows main area on entity view.

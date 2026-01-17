@@ -280,8 +280,9 @@
     --blur-strong: 8px;
     --shadow-base: 0 1px 4px 0 var(--surface-base-t50);
     --text-shadow-base: 0 0 4px var(--surface-base-t50);
-
-    @media screen and (max-width: 600px) {
+}
+@media screen and (max-width: 600px) {
+    :root {
         --layout-shell-margin: 0;
         --content-padding-inline: var(--space-4);
         --mainTopBarHeight: 52px;

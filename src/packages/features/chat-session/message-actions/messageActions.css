@@ -250,9 +250,9 @@ body.no-tokenCount .astra-messageMeta__token {
 .astra-messageActions__rightDefault .astra-messageActions__swipeHost { order: 4; }
 
 .astra-messageActions__rightDefault svg {
-    width: 16px;
-    height: 16px;
-    stroke-width: 2.5;
+    width: 18px;
+    height: 18px;
+    stroke-width: 2.25;
 }
 
 .astra-messageActions__nativeActionsHost {

@@ -149,6 +149,9 @@
     min-height: var(--mainTopBarHeight);
     padding: 0 12px;
 }
+body.astra-mobile-layout #primaryTopBar {
+    padding: 0 4px;
+}
 
 #primaryBarLeft,
 #primaryBarRight {

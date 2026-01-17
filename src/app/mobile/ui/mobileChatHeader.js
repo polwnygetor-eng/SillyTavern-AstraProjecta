@@ -167,7 +167,11 @@ export function createMobileChatUiController({
 	identityChevron.innerHTML =
 		'<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right-icon lucide-chevron-right"><path d="m9 18 6-6-6-6"/></svg>'
 
-	identityText.append(identityName, groupCount, identityChevron)
+	const identityMetaRow = doc.createElement('div')
+	identityMetaRow.className = 'mobile-chat-file-name__meta'
+	identityMetaRow.append(identityName, groupCount, identityChevron)
+
+	identityText.append(identityMetaRow)
 	identityButton.append(avatarWrapper, identityText)
 
 	const actionsContainer = doc.createElement('div')
@@ -274,24 +278,49 @@ export function createMobileChatUiController({
 		return button
 	})()
 
-	const mobileLoreButton = cloneButton({
-		document: doc,
-		template: rightSidebar?.loreButton,
-		id: 'mobileLoreButton',
-		fallbackLabel: 'Lore',
-	})
 	const mobileChatInfoButton = cloneButton({
 		document: doc,
 		template: rightSidebar?.chatInfoButton,
 		id: 'mobileChatInfoButton',
-		fallbackLabel: 'Info',
+		fallbackLabel: 'Chat Info',
 	})
-	ensureActionIconWrapper(mobileLoreButton, { document: doc })
+	const mobilePortraitButton = cloneButton({
+		document: doc,
+		template: rightSidebar?.portraitButton,
+		id: 'mobilePortraitButton',
+		fallbackLabel: 'Portrait',
+	})
+	const mobileLoreButton = cloneButton({
+		document: doc,
+		template: rightSidebar?.loreButton,
+		id: 'mobileLoreButton',
+		fallbackLabel: 'Lore Info',
+	})
+	const mobileBackgroundButton = cloneButton({
+		document: doc,
+		template: rightSidebar?.backgroundButton,
+		id: 'mobileBackgroundButton',
+		fallbackLabel: 'Backgrounds',
+	})
 	ensureActionIconWrapper(mobileChatInfoButton, { document: doc })
+	ensureActionIconWrapper(mobilePortraitButton, { document: doc })
+	ensureActionIconWrapper(mobileLoreButton, { document: doc })
+	ensureActionIconWrapper(mobileBackgroundButton, { document: doc })
 
 	const mobileLoreBadge = mobileLoreButton?.querySelector('.lore-badge') ?? null
-	if (mobileLoreBadge instanceof HTMLElement) {
-		mobileLoreBadge.style.display = 'none'
+	const applyMobileActionLabel = (button, label) => {
+		if (!(button instanceof HTMLElement) || !label) return
+		button.title = label
+		button.setAttribute('aria-label', label)
+		applyActionLabel(button, label, doc)
+	}
+	const handleMobileActionClick = (event, handler) => {
+		event.preventDefault()
+		event.stopPropagation()
+		if (typeof event.stopImmediatePropagation === 'function') {
+			event.stopImmediatePropagation()
+		}
+		handler?.()
 	}
 
 	if (mobileWorldInfoButton) {
@@ -322,23 +351,39 @@ export function createMobileChatUiController({
 		navActionsContainer.append(refreshButton)
 	}
 
-	if (mobileLoreButton) {
-		mobileLoreButton.addEventListener('click', event => {
-			event.preventDefault()
-			rightSidebar?.toggleRightSidebar?.('lore')
-		})
-		actionsContainer.append(mobileLoreButton)
-	}
-
 	if (mobileChatInfoButton) {
+		applyMobileActionLabel(mobileChatInfoButton, 'Chat Info')
 		mobileChatInfoButton.addEventListener('click', event => {
-			event.preventDefault()
-			rightSidebar?.toggleRightSidebar?.('chatInfo')
+			handleMobileActionClick(event, () => rightSidebar?.toggleRightSidebar?.('chatInfo'))
 		})
-		actionsContainer.append(mobileChatInfoButton)
+		navActionsContainer.append(mobileChatInfoButton)
 	}
 
-	header.append(identityButton, actionsContainer)
+	if (mobilePortraitButton) {
+		applyMobileActionLabel(mobilePortraitButton, 'Portrait')
+		mobilePortraitButton.addEventListener('click', event => {
+			handleMobileActionClick(event, () => rightSidebar?.toggleRightSidebar?.('portrait'))
+		})
+		navActionsContainer.append(mobilePortraitButton)
+	}
+
+	if (mobileLoreButton) {
+		applyMobileActionLabel(mobileLoreButton, 'Lore Info')
+		mobileLoreButton.addEventListener('click', event => {
+			handleMobileActionClick(event, () => rightSidebar?.toggleRightSidebar?.('lore'))
+		})
+		navActionsContainer.append(mobileLoreButton)
+	}
+
+	if (mobileBackgroundButton) {
+		applyMobileActionLabel(mobileBackgroundButton, 'Backgrounds')
+		mobileBackgroundButton.addEventListener('click', event => {
+			handleMobileActionClick(event, () => rightSidebar?.toggleRightSidebar?.('backgrounds'))
+		})
+		navActionsContainer.append(mobileBackgroundButton)
+	}
+
+	header.append(actionsContainer)
 
 	if (typeof rightSidebar?.registerEntityInfoTrigger === 'function') {
 		rightSidebar.registerEntityInfoTrigger(identityButton)
@@ -349,6 +394,12 @@ export function createMobileChatUiController({
 	}
 	if (rightSidebar?.chatInfoButton && mobileChatInfoButton) {
 		mirrorActiveState(rightSidebar.chatInfoButton, mobileChatInfoButton)
+	}
+	if (rightSidebar?.portraitButton && mobilePortraitButton) {
+		mirrorActiveState(rightSidebar.portraitButton, mobilePortraitButton)
+	}
+	if (rightSidebar?.backgroundButton && mobileBackgroundButton) {
+		mirrorActiveState(rightSidebar.backgroundButton, mobileBackgroundButton)
 	}
 	if (rightSidebar?.loreBadge && mobileLoreBadge) {
 		mirrorBadge(rightSidebar.loreBadge, mobileLoreBadge)
@@ -378,7 +429,21 @@ export function createMobileChatUiController({
 		mobileChatFileNameLabel = doc.createElement('span')
 		mobileChatFileNameLabel.id = 'mobileChatFileNameLabel'
 		mobileChatFileNameLabel.className = 'mobile-chat-file-name__label'
-		mobileChatFileName.append(mobileChatFileNameLabel)
+	}
+
+	if (!(mobileChatFileNameLabel instanceof HTMLElement)) {
+		mobileChatFileNameLabel = doc.createElement('span')
+		mobileChatFileNameLabel.id = 'mobileChatFileNameLabel'
+		mobileChatFileNameLabel.className = 'mobile-chat-file-name__label'
+	}
+
+	if (mobileChatFileNameLabel) {
+		mobileChatFileNameLabel.textContent = ''
+		identityText.append(mobileChatFileNameLabel)
+	}
+
+	if (mobileChatFileName instanceof HTMLElement) {
+		mobileChatFileName.replaceChildren(identityButton)
 	}
 
 	let latestDisplayState = null

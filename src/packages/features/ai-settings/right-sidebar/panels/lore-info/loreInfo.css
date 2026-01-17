@@ -514,11 +514,11 @@
     height: 16px;
     padding: 0 4px;
     border-radius: 999px;
-    background: var(--SmartThemeQuoteColor);
-    color: #fff;
+    background: var(--popover-foreground);
+    color: var(--popover);
     font-size: 0.6rem;
     line-height: var(--text-xs--line-height);
-    font-weight: var(--font-weight-bold);
+    font-weight: var(--font-weight-semibold);
     text-shadow: none;
     display: none;
     align-items: center;
