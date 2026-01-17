@@ -5,6 +5,17 @@ import { MOBILE_OVERLAY_HOST_ID } from '@/app/mobile/styles/classes.js'
 import { getMobileMediaQuery, isMobile } from '@/app/mobile/utils/index.js'
 
 const DRAWER_EXIT_FALLBACK_MS = 560
+const POPUP_SELECTOR = 'dialog.popup[open], dialog.popup[opening]'
+const LEGACY_POPUP_IDS = ['shadow_popup', 'bulk_tag_shadow_popup']
+const DIALOGUE_POPUP_SELECTOR = '.dialogue_popup, #dialogue_popup, #dialogue_popup_text'
+const POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing'
+const POPUP_OBSERVER_CONFIG = {
+	attributes: true,
+	childList: true,
+	subtree: true,
+	attributeFilter: ['class', 'style', 'open', 'opening'],
+}
+const POPUP_RESTORE_DELAY_MS = 220
 
 function DrawerPanelHost({ contentNode, headerNode }) {
 	const hostRef = useRef(null)
@@ -81,6 +92,27 @@ function subscribeToMediaQuery(mediaQuery, handler) {
 	return () => {}
 }
 
+function isElementVisible(element) {
+	if (!(element instanceof HTMLElement)) return false
+	const style = globalThis.getComputedStyle ? getComputedStyle(element) : null
+	if (style) {
+		if (style.display === 'none' || style.visibility === 'hidden') return false
+	}
+	return element.getClientRects().length > 0
+}
+
+function isPopupActive() {
+	if (typeof document === 'undefined') return false
+	if (document.querySelector(POPUP_SELECTOR)) return true
+	if (LEGACY_POPUP_IDS.some(id => isElementVisible(document.getElementById(id)))) return true
+	return isElementVisible(document.querySelector(DIALOGUE_POPUP_SELECTOR))
+}
+
+function isPopupClosing() {
+	if (typeof document === 'undefined') return false
+	return Boolean(document.body?.classList.contains(POPUP_CLOSE_GUARD_CLASS))
+}
+
 export function createMobileSidebarPanelsDrawer({
 	panels = [],
 	header = null,
@@ -112,6 +144,9 @@ export function createMobileSidebarPanelsDrawer({
 	let teardownTimer = null
 	let activePanelId = null
 	let prevHeaderDataset = null
+	let popupActive = false
+	let suspendedPanelId = null
+	let popupRestoreTimer = null
 
 	const ensureRoot = () => {
 		if (drawerRoot && host) return true
@@ -129,6 +164,17 @@ export function createMobileSidebarPanelsDrawer({
 			clearTimeout(teardownTimer)
 			teardownTimer = null
 		}
+	}
+
+	const clearPopupRestoreTimer = () => {
+		if (popupRestoreTimer) {
+			clearTimeout(popupRestoreTimer)
+			popupRestoreTimer = null
+		}
+	}
+
+	const resetSuspendedState = () => {
+		suspendedPanelId = null
 	}
 
 	const renderDrawer = ({ open, contentNode, headerNode, panelId }) => {
@@ -194,7 +240,18 @@ export function createMobileSidebarPanelsDrawer({
 		teardownTimer = window.setTimeout(cleanup, DRAWER_EXIT_FALLBACK_MS)
 	}
 
-	const close = () => {
+	const close = ({ reason = 'user' } = {}) => {
+		clearPopupRestoreTimer()
+		const popupInterlocked = popupActive || isPopupActive()
+		if (popupInterlocked && !popupActive) {
+			popupActive = true
+		}
+		if (popupInterlocked && !suspendedPanelId) {
+			captureSuspendedState()
+		}
+		if (reason !== 'popup' && !popupInterlocked && !suspendedPanelId) {
+			resetSuspendedState()
+		}
 		if (!drawerRoot) return
 		renderDrawer({
 			open: false,
@@ -207,21 +264,31 @@ export function createMobileSidebarPanelsDrawer({
 
 	const mediaQuery = getMediaQuery()
 
-	const syncFromMedia = () => {
+	const shouldUseDrawer = () => {
 		const matchesMedia = mediaQuery ? mediaQuery.matches : false
 		const isMobileActive = typeof isMobileLayoutActive === 'function' ? !!isMobileLayoutActive() : isMobile()
-		if (!matchesMedia && !isMobileActive) {
+		return matchesMedia || isMobileActive
+	}
+
+	const syncFromMedia = () => {
+		if (!shouldUseDrawer()) {
 			close()
 		}
 	}
 
 	const open = panelId => {
+		if (popupActive) {
+			clearPopupRestoreTimer()
+			resetSuspendedState()
+			return
+		}
 		const definition = definitions.get(panelId)
 		if (!definition) return
 
-		const matchesMedia = mediaQuery ? mediaQuery.matches : false
-		const isMobileActive = typeof isMobileLayoutActive === 'function' ? !!isMobileLayoutActive() : isMobile()
-		if (!matchesMedia && !isMobileActive) return
+		if (!shouldUseDrawer()) return
+
+		clearPopupRestoreTimer()
+		resetSuspendedState()
 
 		definition.prepare?.()
 
@@ -286,12 +353,105 @@ export function createMobileSidebarPanelsDrawer({
 		document.body.classList.add('astra-mobile-sidebar-panel-drawer-open')
 	}
 
+	const captureSuspendedState = () => {
+		if (!activePanelId || !definitions.has(activePanelId)) return
+		suspendedPanelId = activePanelId
+	}
+
+	const shouldRestoreSuspendedPanel = () => {
+		if (!suspendedPanelId) return false
+		if (!definitions.has(suspendedPanelId)) return false
+		if (!shouldUseDrawer()) return false
+		if (activePanelId && activePanelId !== suspendedPanelId) return false
+		return true
+	}
+
+	const restoreSuspendedPanel = () => {
+		if (!suspendedPanelId) return
+		if (isPopupActive()) {
+			schedulePopupRestore()
+			return
+		}
+		if (isPopupClosing()) {
+			schedulePopupRestore()
+			return
+		}
+		if (!shouldRestoreSuspendedPanel()) {
+			resetSuspendedState()
+			return
+		}
+		const panelId = suspendedPanelId
+		resetSuspendedState()
+		open(panelId)
+	}
+
+	const schedulePopupRestore = () => {
+		clearPopupRestoreTimer()
+		if (!suspendedPanelId) return
+		if (typeof window === 'undefined') return
+		if (isPopupClosing()) {
+			popupRestoreTimer = window.setTimeout(schedulePopupRestore, POPUP_RESTORE_DELAY_MS)
+			return
+		}
+		popupRestoreTimer = window.setTimeout(() => {
+			popupRestoreTimer = null
+			restoreSuspendedPanel()
+		}, 0)
+	}
+
+	const handlePopupStateChange = nextActive => {
+		if (nextActive === popupActive) return
+		popupActive = nextActive
+		if (popupActive) {
+			clearPopupRestoreTimer()
+			if (activePanelId) {
+				captureSuspendedState()
+				close({ reason: 'popup' })
+			}
+			return
+		}
+		schedulePopupRestore()
+	}
+
+	const syncPopupState = () => {
+		handlePopupStateChange(isPopupActive())
+	}
+
+	const subscribeToPopupChanges = () => {
+		if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => {}
+		const body = document.body
+		if (!body) return () => {}
+		let rafId = null
+		const scheduleSync = () => {
+			if (rafId) return
+			rafId = window.requestAnimationFrame(() => {
+				rafId = null
+				syncPopupState()
+			})
+		}
+		const observer = new MutationObserver(scheduleSync)
+		observer.observe(body, POPUP_OBSERVER_CONFIG)
+		document.addEventListener('close', scheduleSync, true)
+		document.addEventListener('cancel', scheduleSync, true)
+		scheduleSync()
+		return () => {
+			if (rafId) {
+				window.cancelAnimationFrame(rafId)
+			}
+			observer.disconnect()
+			document.removeEventListener('close', scheduleSync, true)
+			document.removeEventListener('cancel', scheduleSync, true)
+		}
+	}
+
 	const destroy = () => {
 		close()
 		if (typeof unsubscribeMedia === 'function') unsubscribeMedia()
+		if (typeof unsubscribePopup === 'function') unsubscribePopup()
 	}
 
 	const unsubscribeMedia = subscribeToMediaQuery(mediaQuery, syncFromMedia)
+	const unsubscribePopup = subscribeToPopupChanges()
 
 	return {
 		open,

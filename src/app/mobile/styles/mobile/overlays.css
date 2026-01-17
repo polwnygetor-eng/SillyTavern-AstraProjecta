@@ -1,5 +1,5 @@
 /* =============================================================
-   Mobile overlay sizing tweaks
+    Mobile overlay sizing tweaks
    ============================================================= */
 
 @media screen and (max-width: 600px) {
@@ -18,7 +18,9 @@
     }
 
     /* Let native ST popups capture input when a Vaul drawer is open. */
+    body.astra-mobile-layout.astra-mobile-st-popup-open,
     body.astra-mobile-layout:has(dialog.popup[open]),
+    body.astra-mobile-layout:has(dialog.popup[opening]),
     body.astra-mobile-layout:has(#shadow_popup[style*="display: block"]),
     body.astra-mobile-layout:has(#shadow_popup[style*="display:block"]),
     body.astra-mobile-layout:has(#bulk_tag_shadow_popup[style*="display: block"]),
@@ -26,22 +28,34 @@
         pointer-events: auto !important;
     }
 
+    body.astra-mobile-layout.astra-mobile-st-popup-open {
+        overflow: auto !important;
+    }
+
+    body.astra-mobile-layout.astra-mobile-st-popup-open [data-vaul-overlay],
     body.astra-mobile-layout:has(dialog.popup[open]) [data-vaul-overlay],
+    body.astra-mobile-layout:has(dialog.popup[opening]) [data-vaul-overlay],
     body.astra-mobile-layout:has(#shadow_popup[style*="display: block"]) [data-vaul-overlay],
     body.astra-mobile-layout:has(#shadow_popup[style*="display:block"]) [data-vaul-overlay],
     body.astra-mobile-layout:has(#bulk_tag_shadow_popup[style*="display: block"]) [data-vaul-overlay],
     body.astra-mobile-layout:has(#bulk_tag_shadow_popup[style*="display:block"]) [data-vaul-overlay],
+    body.astra-mobile-layout.astra-mobile-st-popup-open [data-vaul-drawer],
     body.astra-mobile-layout:has(dialog.popup[open]) [data-vaul-drawer],
+    body.astra-mobile-layout:has(dialog.popup[opening]) [data-vaul-drawer],
     body.astra-mobile-layout:has(#shadow_popup[style*="display: block"]) [data-vaul-drawer],
     body.astra-mobile-layout:has(#shadow_popup[style*="display:block"]) [data-vaul-drawer],
     body.astra-mobile-layout:has(#bulk_tag_shadow_popup[style*="display: block"]) [data-vaul-drawer],
     body.astra-mobile-layout:has(#bulk_tag_shadow_popup[style*="display:block"]) [data-vaul-drawer],
+    body.astra-mobile-layout.astra-mobile-st-popup-open .astra-drawer__overlay,
     body.astra-mobile-layout:has(dialog.popup[open]) .astra-drawer__overlay,
+    body.astra-mobile-layout:has(dialog.popup[opening]) .astra-drawer__overlay,
     body.astra-mobile-layout:has(#shadow_popup[style*="display: block"]) .astra-drawer__overlay,
     body.astra-mobile-layout:has(#shadow_popup[style*="display:block"]) .astra-drawer__overlay,
     body.astra-mobile-layout:has(#bulk_tag_shadow_popup[style*="display: block"]) .astra-drawer__overlay,
     body.astra-mobile-layout:has(#bulk_tag_shadow_popup[style*="display:block"]) .astra-drawer__overlay,
+    body.astra-mobile-layout.astra-mobile-st-popup-open .astra-drawer,
     body.astra-mobile-layout:has(dialog.popup[open]) .astra-drawer,
+    body.astra-mobile-layout:has(dialog.popup[opening]) .astra-drawer,
     body.astra-mobile-layout:has(#shadow_popup[style*="display: block"]) .astra-drawer,
     body.astra-mobile-layout:has(#shadow_popup[style*="display:block"]) .astra-drawer,
     body.astra-mobile-layout:has(#bulk_tag_shadow_popup[style*="display: block"]) .astra-drawer,

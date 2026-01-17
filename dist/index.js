@@ -32117,9 +32117,9 @@ const Drawer = {
 
 
 ;// ./src/components/ui/drawer.jsx
-const drawer_excluded = ["autoFocus", "onOpenChange", "modal"],
+const drawer_excluded = ["autoFocus", "onOpenChange"],
   drawer_excluded2 = ["className"],
-  drawer_excluded3 = ["className", "children", "container", "onOpenAutoFocus", "tabIndex"],
+  drawer_excluded3 = ["className", "children", "container", "onOpenAutoFocus", "tabIndex", "trapFocus", "disableOutsidePointerEvents"],
   drawer_excluded4 = ["className"],
   drawer_excluded5 = ["className"],
   drawer_excluded6 = ["className"],
@@ -32135,118 +32135,21 @@ function drawer_objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; v
 
 
 
-const POPUP_SELECTOR = 'dialog.popup[open], dialog.popup[opening]';
-const POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing';
-const LEGACY_POPUP_IDS = ['shadow_popup', 'bulk_tag_shadow_popup'];
-const DrawerPopupContext = /*#__PURE__*/react.createContext({
-  stPopupActive: false
-});
-const isStPopupOpen = () => {
-  if (typeof document === 'undefined') return false;
-  return Boolean(document.querySelector(POPUP_SELECTOR));
-};
-const isLegacyPopupOpen = () => {
-  if (typeof document === 'undefined') return false;
-  return LEGACY_POPUP_IDS.some(id => {
-    var _popup$style;
-    const popup = document.getElementById(id);
-    if (!popup) return false;
-    return ((_popup$style = popup.style) === null || _popup$style === void 0 ? void 0 : _popup$style.display) === 'block';
-  });
-};
-const isStPopupClosing = () => {
-  var _document$body;
-  if (typeof document === 'undefined') return false;
-  return Boolean((_document$body = document.body) === null || _document$body === void 0 ? void 0 : _document$body.classList.contains(POPUP_CLOSE_GUARD_CLASS));
-};
-const isAnyPopupActive = () => isStPopupOpen() || isLegacyPopupOpen() || isStPopupClosing();
-const shouldBlockDrawerClose = () => {
-  if (typeof document === 'undefined') return false;
-  return isAnyPopupActive();
-};
-const useStPopupActive = () => {
-  const [isActive, setIsActive] = react.useState(false);
-  react.useEffect(() => {
-    if (typeof document === 'undefined') return undefined;
-    const update = () => {
-      const nextValue = isAnyPopupActive();
-      setIsActive(prevValue => prevValue === nextValue ? prevValue : nextValue);
-    };
-    let rafId = null;
-    const queueUpdate = () => {
-      if (rafId !== null) return;
-      rafId = window.requestAnimationFrame(() => {
-        rafId = null;
-        update();
-      });
-    };
-    update();
-    const observer = new MutationObserver(mutations => {
-      for (const mutation of mutations) {
-        if (mutation.type === 'childList') {
-          queueUpdate();
-          return;
-        }
-        const target = mutation.target;
-        if (!(target instanceof Element)) continue;
-        if (target.tagName === 'DIALOG' && target.classList.contains('popup')) {
-          queueUpdate();
-          return;
-        }
-        if (LEGACY_POPUP_IDS.includes(target.id)) {
-          queueUpdate();
-          return;
-        }
-      }
-    });
-    const observerTarget = document.body || document.documentElement;
-    if (observerTarget) {
-      observer.observe(observerTarget, {
-        subtree: true,
-        childList: true,
-        attributes: true,
-        attributeFilter: ['open', 'opening', 'style', 'class']
-      });
-    }
-    const handleDialogEvent = () => queueUpdate();
-    document.addEventListener('close', handleDialogEvent, true);
-    document.addEventListener('cancel', handleDialogEvent, true);
-    return () => {
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
-      }
-      observer.disconnect();
-      document.removeEventListener('close', handleDialogEvent, true);
-      document.removeEventListener('cancel', handleDialogEvent, true);
-    };
-  }, []);
-  return isActive;
-};
 const drawer_Drawer = _ref => {
   let {
       autoFocus = true,
-      onOpenChange,
-      modal
+      onOpenChange
     } = _ref,
     props = drawer_objectWithoutProperties(_ref, drawer_excluded);
-  const stPopupActive = useStPopupActive();
-  const resolvedModal = stPopupActive ? false : modal;
   const handleOpenChange = react.useCallback(nextOpen => {
-    if (!nextOpen && shouldBlockDrawerClose()) return;
     if (typeof onOpenChange === 'function') {
       onOpenChange(nextOpen);
     }
   }, [onOpenChange]);
-  return /*#__PURE__*/(0,jsx_runtime.jsx)(DrawerPopupContext.Provider, {
-    value: {
-      stPopupActive
-    },
-    children: /*#__PURE__*/(0,jsx_runtime.jsx)(Drawer.Root, drawer_objectSpread({
-      autoFocus: autoFocus,
-      modal: resolvedModal,
-      onOpenChange: handleOpenChange
-    }, props))
-  });
+  return /*#__PURE__*/(0,jsx_runtime.jsx)(Drawer.Root, drawer_objectSpread({
+    autoFocus: autoFocus,
+    onOpenChange: handleOpenChange
+  }, props));
 };
 drawer_Drawer.displayName = "Drawer";
 const DrawerTrigger = Drawer.Trigger;
@@ -32257,10 +32160,6 @@ const DrawerOverlay = /*#__PURE__*/react.forwardRef((_ref2, ref) => {
       className
     } = _ref2,
     props = drawer_objectWithoutProperties(_ref2, drawer_excluded2);
-  const {
-    stPopupActive
-  } = react.useContext(DrawerPopupContext);
-  if (stPopupActive) return null;
   return /*#__PURE__*/(0,jsx_runtime.jsx)(Drawer.Overlay, drawer_objectSpread({
     ref: ref,
     className: utils_cn("astra-drawer__overlay fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0", className)
@@ -32273,7 +32172,9 @@ const DrawerContent = /*#__PURE__*/react.forwardRef((_ref3, forwardedRef) => {
       children,
       container,
       onOpenAutoFocus,
-      tabIndex
+      tabIndex,
+      trapFocus,
+      disableOutsidePointerEvents
     } = _ref3,
     props = drawer_objectWithoutProperties(_ref3, drawer_excluded3);
   const contentRef = react.useRef(null);
@@ -32304,6 +32205,8 @@ const DrawerContent = /*#__PURE__*/react.forwardRef((_ref3, forwardedRef) => {
       className: utils_cn("astra-drawer fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[10px] border border-border bg-background shadow-lg outline-none", "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom", className),
       "data-astra-component": "Drawer",
       onOpenAutoFocus: handleOpenAutoFocus,
+      trapFocus: trapFocus,
+      disableOutsidePointerEvents: disableOutsidePointerEvents,
       tabIndex: tabIndex !== null && tabIndex !== void 0 ? tabIndex : -1
     }, props), {}, {
       children: [/*#__PURE__*/(0,jsx_runtime.jsx)("div", {
@@ -58225,7 +58128,7 @@ function createMobileNavRail() {
 
 
 const MAIN_AREA_TAB_IDS = new Set(['home']);
-const shell_POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing';
+const POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing';
 const POPUP_CLOSE_GUARD_MS = 200;
 const LEGACY_POPUP_CLOSE_SELECTOR = '#dialogue_popup_ok, #dialogue_popup_cancel, #character_cross';
 function createMobileShellRuntime(_ref) {
@@ -58285,12 +58188,12 @@ function createMobileShellRuntime(_ref) {
   const applyPopupCloseGuard = () => {
     if (!(documentRef !== null && documentRef !== void 0 && documentRef.body)) return;
     if (!isMobileLayoutActive()) return;
-    documentRef.body.classList.add(shell_POPUP_CLOSE_GUARD_CLASS);
+    documentRef.body.classList.add(POPUP_CLOSE_GUARD_CLASS);
     if (popupCloseGuardTimeout) {
       clearTimeout(popupCloseGuardTimeout);
     }
     popupCloseGuardTimeout = setTimeout(() => {
-      documentRef.body.classList.remove(shell_POPUP_CLOSE_GUARD_CLASS);
+      documentRef.body.classList.remove(POPUP_CLOSE_GUARD_CLASS);
       popupCloseGuardTimeout = null;
     }, POPUP_CLOSE_GUARD_MS);
   };
@@ -58300,7 +58203,7 @@ function createMobileShellRuntime(_ref) {
       clearTimeout(popupCloseGuardTimeout);
       popupCloseGuardTimeout = null;
     }
-    documentRef.body.classList.remove(shell_POPUP_CLOSE_GUARD_CLASS);
+    documentRef.body.classList.remove(POPUP_CLOSE_GUARD_CLASS);
   };
   const shouldShowMainAreaOnMobile = () => {
     const activeChatId = typeof getCurrentChatId === 'function' ? getCurrentChatId() : null;
@@ -58879,6 +58782,17 @@ function createShell(_ref) {
 
 
 const mobileSidebarPanelsDrawer_DRAWER_EXIT_FALLBACK_MS = 560;
+const POPUP_SELECTOR = 'dialog.popup[open], dialog.popup[opening]';
+const LEGACY_POPUP_IDS = ['shadow_popup', 'bulk_tag_shadow_popup'];
+const DIALOGUE_POPUP_SELECTOR = '.dialogue_popup, #dialogue_popup, #dialogue_popup_text';
+const mobileSidebarPanelsDrawer_POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing';
+const POPUP_OBSERVER_CONFIG = {
+  attributes: true,
+  childList: true,
+  subtree: true,
+  attributeFilter: ['class', 'style', 'open', 'opening']
+};
+const POPUP_RESTORE_DELAY_MS = 220;
 function mobileSidebarPanelsDrawer_DrawerPanelHost(_ref) {
   let {
     contentNode,
@@ -58976,6 +58890,25 @@ function mobileSidebarPanelsDrawer_subscribeToMediaQuery(mediaQuery, handler) {
   }
   return () => {};
 }
+function isElementVisible(element) {
+  if (!(element instanceof HTMLElement)) return false;
+  const style = globalThis.getComputedStyle ? getComputedStyle(element) : null;
+  if (style) {
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+  }
+  return element.getClientRects().length > 0;
+}
+function isPopupActive() {
+  if (typeof document === 'undefined') return false;
+  if (document.querySelector(POPUP_SELECTOR)) return true;
+  if (LEGACY_POPUP_IDS.some(id => isElementVisible(document.getElementById(id)))) return true;
+  return isElementVisible(document.querySelector(DIALOGUE_POPUP_SELECTOR));
+}
+function isPopupClosing() {
+  var _document$body2;
+  if (typeof document === 'undefined') return false;
+  return Boolean((_document$body2 = document.body) === null || _document$body2 === void 0 ? void 0 : _document$body2.classList.contains(mobileSidebarPanelsDrawer_POPUP_CLOSE_GUARD_CLASS));
+}
 function createMobileSidebarPanelsDrawer() {
   let {
     panels = [],
@@ -59007,6 +58940,9 @@ function createMobileSidebarPanelsDrawer() {
   let teardownTimer = null;
   let activePanelId = null;
   let prevHeaderDataset = null;
+  let popupActive = false;
+  let suspendedPanelId = null;
+  let popupRestoreTimer = null;
   const ensureRoot = () => {
     if (drawerRoot && host) return true;
     const container = mobileSidebarPanelsDrawer_resolveOverlayContainer(overlayHostId);
@@ -59022,6 +58958,15 @@ function createMobileSidebarPanelsDrawer() {
       clearTimeout(teardownTimer);
       teardownTimer = null;
     }
+  };
+  const clearPopupRestoreTimer = () => {
+    if (popupRestoreTimer) {
+      clearTimeout(popupRestoreTimer);
+      popupRestoreTimer = null;
+    }
+  };
+  const resetSuspendedState = () => {
+    suspendedPanelId = null;
   };
   const renderDrawer = _ref3 => {
     let {
@@ -59089,7 +59034,21 @@ function createMobileSidebarPanelsDrawer() {
     }
     teardownTimer = window.setTimeout(cleanup, mobileSidebarPanelsDrawer_DRAWER_EXIT_FALLBACK_MS);
   };
-  const close = () => {
+  const close = function () {
+    let {
+      reason = 'user'
+    } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+    clearPopupRestoreTimer();
+    const popupInterlocked = popupActive || isPopupActive();
+    if (popupInterlocked && !popupActive) {
+      popupActive = true;
+    }
+    if (popupInterlocked && !suspendedPanelId) {
+      captureSuspendedState();
+    }
+    if (reason !== 'popup' && !popupInterlocked && !suspendedPanelId) {
+      resetSuspendedState();
+    }
     if (!drawerRoot) return;
     renderDrawer({
       open: false,
@@ -59100,20 +59059,28 @@ function createMobileSidebarPanelsDrawer() {
     teardownDrawer();
   };
   const mediaQuery = getMediaQuery();
-  const syncFromMedia = () => {
+  const shouldUseDrawer = () => {
     const matchesMedia = mediaQuery ? mediaQuery.matches : false;
     const isMobileActive = typeof isMobileLayoutActive === 'function' ? !!isMobileLayoutActive() : isMobile();
-    if (!matchesMedia && !isMobileActive) {
+    return matchesMedia || isMobileActive;
+  };
+  const syncFromMedia = () => {
+    if (!shouldUseDrawer()) {
       close();
     }
   };
   const open = panelId => {
     var _definition$prepare;
+    if (popupActive) {
+      clearPopupRestoreTimer();
+      resetSuspendedState();
+      return;
+    }
     const definition = definitions.get(panelId);
     if (!definition) return;
-    const matchesMedia = mediaQuery ? mediaQuery.matches : false;
-    const isMobileActive = typeof isMobileLayoutActive === 'function' ? !!isMobileLayoutActive() : isMobile();
-    if (!matchesMedia && !isMobileActive) return;
+    if (!shouldUseDrawer()) return;
+    clearPopupRestoreTimer();
+    resetSuspendedState();
     (_definition$prepare = definition.prepare) === null || _definition$prepare === void 0 || _definition$prepare.call(definition);
     const {
       node
@@ -59171,11 +59138,99 @@ function createMobileSidebarPanelsDrawer() {
     });
     document.body.classList.add('astra-mobile-sidebar-panel-drawer-open');
   };
+  const captureSuspendedState = () => {
+    if (!activePanelId || !definitions.has(activePanelId)) return;
+    suspendedPanelId = activePanelId;
+  };
+  const shouldRestoreSuspendedPanel = () => {
+    if (!suspendedPanelId) return false;
+    if (!definitions.has(suspendedPanelId)) return false;
+    if (!shouldUseDrawer()) return false;
+    if (activePanelId && activePanelId !== suspendedPanelId) return false;
+    return true;
+  };
+  const restoreSuspendedPanel = () => {
+    if (!suspendedPanelId) return;
+    if (isPopupActive()) {
+      schedulePopupRestore();
+      return;
+    }
+    if (isPopupClosing()) {
+      schedulePopupRestore();
+      return;
+    }
+    if (!shouldRestoreSuspendedPanel()) {
+      resetSuspendedState();
+      return;
+    }
+    const panelId = suspendedPanelId;
+    resetSuspendedState();
+    open(panelId);
+  };
+  const schedulePopupRestore = () => {
+    clearPopupRestoreTimer();
+    if (!suspendedPanelId) return;
+    if (typeof window === 'undefined') return;
+    if (isPopupClosing()) {
+      popupRestoreTimer = window.setTimeout(schedulePopupRestore, POPUP_RESTORE_DELAY_MS);
+      return;
+    }
+    popupRestoreTimer = window.setTimeout(() => {
+      popupRestoreTimer = null;
+      restoreSuspendedPanel();
+    }, 0);
+  };
+  const handlePopupStateChange = nextActive => {
+    if (nextActive === popupActive) return;
+    popupActive = nextActive;
+    if (popupActive) {
+      clearPopupRestoreTimer();
+      if (activePanelId) {
+        captureSuspendedState();
+        close({
+          reason: 'popup'
+        });
+      }
+      return;
+    }
+    schedulePopupRestore();
+  };
+  const syncPopupState = () => {
+    handlePopupStateChange(isPopupActive());
+  };
+  const subscribeToPopupChanges = () => {
+    if (typeof document === 'undefined' || typeof MutationObserver === 'undefined') return () => {};
+    const body = document.body;
+    if (!body) return () => {};
+    let rafId = null;
+    const scheduleSync = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        syncPopupState();
+      });
+    };
+    const observer = new MutationObserver(scheduleSync);
+    observer.observe(body, POPUP_OBSERVER_CONFIG);
+    document.addEventListener('close', scheduleSync, true);
+    document.addEventListener('cancel', scheduleSync, true);
+    scheduleSync();
+    return () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+      }
+      observer.disconnect();
+      document.removeEventListener('close', scheduleSync, true);
+      document.removeEventListener('cancel', scheduleSync, true);
+    };
+  };
   const destroy = () => {
     close();
     if (typeof unsubscribeMedia === 'function') unsubscribeMedia();
+    if (typeof unsubscribePopup === 'function') unsubscribePopup();
   };
   const unsubscribeMedia = mobileSidebarPanelsDrawer_subscribeToMediaQuery(mediaQuery, syncFromMedia);
+  const unsubscribePopup = subscribeToPopupChanges();
   return {
     open,
     close,
@@ -65639,7 +65694,7 @@ let nativeActionsHost_hasInitialized = false;
 let activeInlineContainer = null;
 let activeInlineListEl = null;
 let hasInlineDismissListener = false;
-function isElementVisible(el) {
+function nativeActionsHost_isElementVisible(el) {
   if (!el) return false;
   const style = window.getComputedStyle(el);
   return style && style.display !== 'none' && style.visibility !== 'hidden' && style.opacity !== '0';
@@ -65688,14 +65743,14 @@ function buildActionsForMessage(mesEl, mesIdx) {
   }
   const isSystem = String((_mesEl$getAttribute = mesEl.getAttribute('is_system')) !== null && _mesEl$getAttribute !== void 0 ? _mesEl$getAttribute : message === null || message === void 0 ? void 0 : message.is_system) === 'true';
   const promptButton = mesEl.querySelector('.mes_prompt');
-  const hasPrompt = isElementVisible(promptButton);
+  const hasPrompt = nativeActionsHost_isElementVisible(promptButton);
   const bookmarkLink = (_ref = (_mesEl$getAttribute2 = mesEl.getAttribute('bookmark_link')) !== null && _mesEl$getAttribute2 !== void 0 ? _mesEl$getAttribute2 : message === null || message === void 0 ? void 0 : message.bookmark_link) !== null && _ref !== void 0 ? _ref : '';
   const translateButton = mesEl.querySelector('.mes_translate');
-  const hasTranslate = isElementVisible(translateButton);
+  const hasTranslate = nativeActionsHost_isElementVisible(translateButton);
   const sdGenerateButton = mesEl.querySelector('.sd_message_gen');
-  const hasSdGenerate = isElementVisible(sdGenerateButton);
+  const hasSdGenerate = nativeActionsHost_isElementVisible(sdGenerateButton);
   const narrateButton = mesEl.querySelector('.mes_narrate');
-  const hasNarrate = isElementVisible(narrateButton);
+  const hasNarrate = nativeActionsHost_isElementVisible(narrateButton);
   const {
     hasMedia,
     targetDisplay,
