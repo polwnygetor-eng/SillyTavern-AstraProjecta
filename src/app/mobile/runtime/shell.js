@@ -22,6 +22,8 @@ export function createMobileShellRuntime({
 	sidebarNavStore,
 	setActiveSidebarTab,
 	personaAvatarWatcher,
+	getMobileMainVisiblePreference,
+	setMobileMainVisiblePreference,
 	showMainArea,
 	hideMainArea,
 	resetMainArea,
@@ -42,6 +44,58 @@ export function createMobileShellRuntime({
 		const snapshot = sidebarNavStore.getSnapshot()
 		return snapshot?.activeTab ?? null
 	}
+	const getContentColumnActiveTab = () => contentColumn?.getAttribute?.('data-active-main') ?? null
+	const resolveMobileMainVisiblePreference = () => {
+		if (typeof getMobileMainVisiblePreference !== 'function') return null
+		const value = getMobileMainVisiblePreference()
+		return typeof value === 'boolean' ? value : null
+	}
+	const persistMobileMainVisiblePreference = visible => {
+		if (!isMobileLayoutActive()) return
+		if (typeof setMobileMainVisiblePreference === 'function') {
+			setMobileMainVisiblePreference(visible)
+		}
+	}
+	const shouldShowMainAreaOnMobile = () => {
+		const activeChatId = typeof getCurrentChatId === 'function' ? getCurrentChatId() : null
+		if (!activeChatId) return false
+		if (getContentColumnActiveTab() !== 'chat') return false
+		const preference = resolveMobileMainVisiblePreference()
+		if (preference === false) return false
+		return true
+	}
+	let autoShowMainAreaPending = false
+	const queueAutoShowMainArea = () => {
+		const preference = resolveMobileMainVisiblePreference()
+		autoShowMainAreaPending = preference !== false
+	}
+	const maybeAutoShowMainArea = () => {
+		if (!autoShowMainAreaPending) return
+		if (!isMobileLayoutActive()) return
+		if (!shouldShowMainAreaOnMobile()) return
+		autoShowMainAreaPending = false
+		showMainAreaWithPreference({ persistPreference: false })
+	}
+	const applyMobileEntryVisibility = () => {
+		if (shouldShowMainAreaOnMobile()) {
+			autoShowMainAreaPending = false
+			showMainAreaWithPreference({ persistPreference: false })
+		} else {
+			hideMainAreaWithPreference({ persistPreference: false })
+		}
+	}
+	const showMainAreaWithPreference = ({ persistPreference = true } = {}) => {
+		showMainArea()
+		if (persistPreference) {
+			persistMobileMainVisiblePreference(true)
+		}
+	}
+	const hideMainAreaWithPreference = ({ persistPreference = true } = {}) => {
+		hideMainArea()
+		if (persistPreference) {
+			persistMobileMainVisiblePreference(false)
+		}
+	}
 
 	const mobileNavRail = createMobileNavRail({
 		document: documentRef,
@@ -56,11 +110,9 @@ export function createMobileShellRuntime({
 				return
 			}
 			if (MAIN_AREA_TAB_IDS.has(tabId)) {
-				if (typeof showMainArea === 'function') {
-					showMainArea()
-				}
-			} else if (typeof hideMainArea === 'function') {
-				hideMainArea()
+				showMainAreaWithPreference()
+			} else {
+				hideMainAreaWithPreference()
 			}
 		},
 		personaAvatarWatcher,
@@ -168,7 +220,9 @@ export function createMobileShellRuntime({
 		isMobileShellDetached = false
 	}
 
-	mobileMainCloseButton.addEventListener('click', hideMainArea)
+	mobileMainCloseButton.addEventListener('click', () => {
+		hideMainAreaWithPreference()
+	})
 
 	function addMobileMainCloseButton() {
 		if (!primaryBarLeft) return
@@ -189,7 +243,8 @@ export function createMobileShellRuntime({
 		addMobileMainCloseButton()
 		document.body.classList.add(MOBILE_LAYOUT_CLASS, 'sidebar-expanded')
 		document.body.classList.remove('sidebar-fully-collapsed')
-		hideMainArea()
+		queueAutoShowMainArea()
+		applyMobileEntryVisibility()
 		sidebarNavStore?.setIsExpanded(true)
 	}
 
@@ -197,6 +252,7 @@ export function createMobileShellRuntime({
 		removeMobileMainCloseButton()
 		document.body.classList.remove(MOBILE_LAYOUT_CLASS)
 		document.body.classList.remove(MOBILE_MAIN_VISIBLE_CLASS)
+		autoShowMainAreaPending = false
 		resetMainArea()
 		sidebarNavStore?.setIsExpanded(!document.body.classList.contains('sidebar-fully-collapsed'))
 	}
@@ -226,7 +282,8 @@ export function createMobileShellRuntime({
 			addMobileMainCloseButton()
 			document.body.classList.add(MOBILE_LAYOUT_CLASS, 'sidebar-expanded')
 			document.body.classList.remove('sidebar-fully-collapsed')
-			hideMainArea()
+			queueAutoShowMainArea()
+			applyMobileEntryVisibility()
 		} else {
 			removeMobileMainCloseButton()
 			document.body.classList.add('sidebar-expanded')
@@ -256,14 +313,14 @@ export function createMobileShellRuntime({
 			const target = event.target instanceof Element ? event.target : null
 			if (!target) return
 			if (target.closest('.chat-manager-chat-list-item')) {
-				showMainArea()
+				showMainAreaWithPreference()
 			}
 		}
 
 		const onNavigate = event => {
 			const source = event?.detail?.source
 			if (source === 'quick-switch') return
-			showMainArea()
+			showMainAreaWithPreference()
 		}
 
 		const onHomeEntityOpen = () => {
@@ -271,9 +328,7 @@ export function createMobileShellRuntime({
 			if (typeof setActiveSidebarTab === 'function') {
 				void setActiveSidebarTab('home')
 			}
-			if (typeof showMainArea === 'function') {
-				showMainArea()
-			}
+			showMainAreaWithPreference()
 		}
 
 		leftSidebar.addEventListener('click', onSidebarClick)
@@ -297,9 +352,7 @@ export function createMobileShellRuntime({
 		if (!route || route.view !== 'entity') return
 		const activeTab = getActiveNavTab()
 		if (activeTab !== 'home') return
-		if (typeof showMainArea === 'function') {
-			showMainArea()
-		}
+		showMainAreaWithPreference()
 	}
 
 	function attachHomeRouteVisibility() {
@@ -322,15 +375,18 @@ export function createMobileShellRuntime({
 	return {
 		mount,
 		unmount,
-		syncMainVisibility,
+		syncMainVisibility: () => {
+			syncMainVisibility()
+			maybeAutoShowMainArea()
+		},
 		layout: {
 			classes: layoutState.classes,
 			isActive: isMobileLayoutActive,
 			initialize: initializeLayout,
 			attachSidebarInteractions,
 			attachTouchGestures,
-			showMainArea,
-			hideMainArea,
+			showMainArea: showMainAreaWithPreference,
+			hideMainArea: hideMainAreaWithPreference,
 			resetMainArea,
 		},
 	}

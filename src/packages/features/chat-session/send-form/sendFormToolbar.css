@@ -689,6 +689,9 @@ body.no-modelIcons .astra-chat-connection-trigger__icon .icon-svg {
     .astra-send-action__button:hover {
         background: transparent;
     }
+    .astra-chat-context-usage-trigger {
+        padding: 0;
+    }
 }
 
 #leftSendFormToggle {

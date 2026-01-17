@@ -43,12 +43,12 @@ This guide documents the mobile shell: how it mounts, how layout and visibility 
   - `#mobileSidebarHeader` – Mobile-only sidebar header injected into the drawer; includes `.sidebar-header-title-slot` with `.sts-heading__icon` + `.sts-heading__label`.
 
 ## Public API Overview
-- `createMobileRuntime({ appWrapper, contentColumn, leftSidebar, primaryBarLeft, getCurrentChatId, sidebarNavStore })`
+- `createMobileRuntime({ appWrapper, contentColumn, leftSidebar, primaryBarLeft, getCurrentChatId, sidebarNavStore, getMobileMainVisiblePreference, setMobileMainVisiblePreference })`
   - Returns
     - `initializeLayout()` – Detects device, applies initial classes, wires media query, mounts/unmounts hosts.
     - `attachSidebarInteractions({ chatManagerNavigateEvent }?)` – Shows main area when a chat list item or provided navigation event fires.
     - `attachTouchGestures()` – Enables left‑swipe to hide main area when visible.
-    - `syncMainVisibilityFromChat()` – Hides main area when no chat is active (calls `createSyncMainVisibilityFromChat`).
+    - `syncMainVisibilityFromChat()` – Hides main area when no chat is active; on mobile entry it can auto-show the chat view once if a chat becomes available and `#contentColumn[data-active-main="chat"]` is set, unless the persisted preference says to keep the sidebar visible.
     - `isLayoutActive()` – Alias of `isMobileLayoutActive()`.
     - `showMainArea()` / `hideMainArea()` / `resetMainArea()` – Visibility controls with ARIA management.
     - `MOBILE_LAYOUT_CLASS` / `MOBILE_MAIN_VISIBLE_CLASS` – Exposed for style/logic coordination.
@@ -70,6 +70,8 @@ const mobile = createMobileRuntime({
   primaryBarLeft: document.getElementById('primaryBarLeft'),
   getCurrentChatId: ctx.getCurrentChatId,
   sidebarNavStore,
+  getMobileMainVisiblePreference: () => globalStateStore.getState().mobileMainVisible,
+  setMobileMainVisiblePreference: visible => globalStateStore.setState({ mobileMainVisible: visible }),
 })
 
 const { mobileMediaQuery } = mobile.initializeLayout()
@@ -99,6 +101,7 @@ Idempotency
   - `showMobileMainArea()` adds `astra-mobile-main-visible`, sets `#contentColumn[aria-hidden=false]` and `#leftSidebar[aria-hidden=true]`.
   - `hideMobileMainArea()` removes the class, flips ARIA state, and ensures sidebar interaction.
   - `resetMobileMainArea()` clears both ARIA attributes and visible class.
+  - `mobileMainVisible` (global state) can be persisted to keep the sidebar visible on mobile entry even when a chat is active.
 - Close button
   - Inserted only when mobile layout is active; clicking it triggers `hideMainArea()`.
 - Gestures

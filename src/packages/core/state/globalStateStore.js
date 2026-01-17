@@ -157,6 +157,7 @@ export function getDefaultGlobalStore() {
 		initialState: {
 			lastVisitedTab: 'chat',
 			homeRoute: HOME_ROUTE_DEFAULT_STATE,
+			mobileMainVisible: null,
 		},
 	})
 }

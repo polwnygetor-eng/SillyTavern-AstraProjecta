@@ -97,6 +97,15 @@ export function createShell({
 
 	appWrapper.append(contentColumn)
 
+	const resolveMobileMainVisiblePreference = () => {
+		const value = globalStateStore?.getState?.()?.mobileMainVisible
+		return typeof value === 'boolean' ? value : null
+	}
+	const persistMobileMainVisiblePreference = visible => {
+		if (typeof visible !== 'boolean') return
+		globalStateStore?.setState?.({ mobileMainVisible: visible })
+	}
+
 	const mobile = createMobileRuntime({
 		appWrapper,
 		contentColumn,
@@ -106,6 +115,8 @@ export function createShell({
 		sidebarNavStore,
 		setActiveSidebarTab: mainContent.actions.setActiveSidebarTab,
 		personaAvatarWatcher: mainContent.watchers.personaAvatarWatcher,
+		getMobileMainVisiblePreference: resolveMobileMainVisiblePreference,
+		setMobileMainVisiblePreference: persistMobileMainVisiblePreference,
 	})
 
 	return {

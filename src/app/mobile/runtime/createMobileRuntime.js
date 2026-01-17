@@ -10,6 +10,8 @@ export function createMobileRuntime({
 	sidebarNavStore,
 	setActiveSidebarTab,
 	personaAvatarWatcher,
+	getMobileMainVisiblePreference,
+	setMobileMainVisiblePreference,
 }) {
 	const showMainArea = () => showMobileMainArea({ contentColumn, leftSidebar })
 	const hideMainArea = () => hideMobileMainArea({ contentColumn, leftSidebar })
@@ -24,6 +26,8 @@ export function createMobileRuntime({
 		sidebarNavStore,
 		setActiveSidebarTab,
 		personaAvatarWatcher,
+		getMobileMainVisiblePreference,
+		setMobileMainVisiblePreference,
 		showMainArea,
 		hideMainArea,
 		resetMainArea,

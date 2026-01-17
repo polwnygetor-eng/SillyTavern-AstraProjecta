@@ -9489,6 +9489,9 @@ body.no-modelIcons .astra-chat-connection-trigger__icon .icon-svg {
     .astra-send-action__button:hover {
         background: transparent;
     }
+    .astra-chat-context-usage-trigger {
+        padding: 0;
+    }
 }
 #leftSendFormToggle {
     display: none;
@@ -9997,7 +10000,7 @@ body.no-tokenCount .astra-messageMeta__token {
     align-items: center;
     justify-content: flex-end;
     flex: 0 0 auto;
-    padding: 0 8px;
+    padding: 8px;
     border-radius: var(--radius-full);
     border: 1px solid var(--border-color-base);
     background: var(--surface-base-t50);
@@ -10009,8 +10012,8 @@ body.no-tokenCount .astra-messageMeta__token {
 .astra-messageActions__rightDefault .astra-messageActions__nativeActionsHost { order: 3; }
 .astra-messageActions__rightDefault .astra-messageActions__swipeHost { order: 4; }
 .astra-messageActions__rightDefault svg {
-    width: 18px;
-    height: 18px;
+    width: 16px;
+    height: 16px;
     stroke-width: 2.25;
 }
 .astra-messageActions__nativeActionsHost {
@@ -10433,6 +10436,16 @@ body.no-tokenCount .astra-messageMeta__token {
 }
 #astra-continue-overlay-host .astra-dialog-footer > .astra-continueDialogFooter {
 	width: 100%;
+}
+@media screen and (max-width: 600px) {
+    .astra-messageActions__rightDefault svg {
+        width: 18px;
+        height: 18px;
+    }
+    .astra-revisionButton svg {
+        width: 16px;
+        height: 16px;
+    }
 }
 /* =============================================================
     Sidebar shell scaffolding and drawer overrides

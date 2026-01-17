@@ -1517,7 +1517,8 @@ function getDefaultGlobalStore() {
   return createGlobalStateStore({
     initialState: {
       lastVisitedTab: 'chat',
-      homeRoute: HOME_ROUTE_DEFAULT_STATE
+      homeRoute: HOME_ROUTE_DEFAULT_STATE,
+      mobileMainVisible: null
     }
   });
 }
@@ -58127,6 +58128,8 @@ function createMobileShellRuntime(_ref) {
     sidebarNavStore,
     setActiveSidebarTab,
     personaAvatarWatcher,
+    getMobileMainVisiblePreference,
+    setMobileMainVisiblePreference,
     showMainArea,
     hideMainArea,
     resetMainArea
@@ -58152,6 +58155,73 @@ function createMobileShellRuntime(_ref) {
     const snapshot = sidebarNavStore.getSnapshot();
     return (_snapshot$activeTab = snapshot === null || snapshot === void 0 ? void 0 : snapshot.activeTab) !== null && _snapshot$activeTab !== void 0 ? _snapshot$activeTab : null;
   };
+  const getContentColumnActiveTab = () => {
+    var _contentColumn$getAtt, _contentColumn$getAtt2;
+    return (_contentColumn$getAtt = contentColumn === null || contentColumn === void 0 || (_contentColumn$getAtt2 = contentColumn.getAttribute) === null || _contentColumn$getAtt2 === void 0 ? void 0 : _contentColumn$getAtt2.call(contentColumn, 'data-active-main')) !== null && _contentColumn$getAtt !== void 0 ? _contentColumn$getAtt : null;
+  };
+  const resolveMobileMainVisiblePreference = () => {
+    if (typeof getMobileMainVisiblePreference !== 'function') return null;
+    const value = getMobileMainVisiblePreference();
+    return typeof value === 'boolean' ? value : null;
+  };
+  const persistMobileMainVisiblePreference = visible => {
+    if (!isMobileLayoutActive()) return;
+    if (typeof setMobileMainVisiblePreference === 'function') {
+      setMobileMainVisiblePreference(visible);
+    }
+  };
+  const shouldShowMainAreaOnMobile = () => {
+    const activeChatId = typeof getCurrentChatId === 'function' ? getCurrentChatId() : null;
+    if (!activeChatId) return false;
+    if (getContentColumnActiveTab() !== 'chat') return false;
+    const preference = resolveMobileMainVisiblePreference();
+    if (preference === false) return false;
+    return true;
+  };
+  let autoShowMainAreaPending = false;
+  const queueAutoShowMainArea = () => {
+    const preference = resolveMobileMainVisiblePreference();
+    autoShowMainAreaPending = preference !== false;
+  };
+  const maybeAutoShowMainArea = () => {
+    if (!autoShowMainAreaPending) return;
+    if (!isMobileLayoutActive()) return;
+    if (!shouldShowMainAreaOnMobile()) return;
+    autoShowMainAreaPending = false;
+    showMainAreaWithPreference({
+      persistPreference: false
+    });
+  };
+  const applyMobileEntryVisibility = () => {
+    if (shouldShowMainAreaOnMobile()) {
+      autoShowMainAreaPending = false;
+      showMainAreaWithPreference({
+        persistPreference: false
+      });
+    } else {
+      hideMainAreaWithPreference({
+        persistPreference: false
+      });
+    }
+  };
+  const showMainAreaWithPreference = function () {
+    let {
+      persistPreference = true
+    } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+    showMainArea();
+    if (persistPreference) {
+      persistMobileMainVisiblePreference(true);
+    }
+  };
+  const hideMainAreaWithPreference = function () {
+    let {
+      persistPreference = true
+    } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
+    hideMainArea();
+    if (persistPreference) {
+      persistMobileMainVisiblePreference(false);
+    }
+  };
   const mobileNavRail = createMobileNavRail({
     document: documentRef,
     navStore: sidebarNavStore,
@@ -58165,11 +58235,9 @@ function createMobileShellRuntime(_ref) {
         return;
       }
       if (MAIN_AREA_TAB_IDS.has(tabId)) {
-        if (typeof showMainArea === 'function') {
-          showMainArea();
-        }
-      } else if (typeof hideMainArea === 'function') {
-        hideMainArea();
+        showMainAreaWithPreference();
+      } else {
+        hideMainAreaWithPreference();
       }
     },
     personaAvatarWatcher
@@ -58270,7 +58338,9 @@ function createMobileShellRuntime(_ref) {
     if (overlayHost.isConnected) overlayHost.remove();
     isMobileShellDetached = false;
   }
-  mobileMainCloseButton.addEventListener('click', hideMainArea);
+  mobileMainCloseButton.addEventListener('click', () => {
+    hideMainAreaWithPreference();
+  });
   function addMobileMainCloseButton() {
     if (!primaryBarLeft) return;
     if (!mobileMainCloseButton.isConnected) {
@@ -58287,13 +58357,15 @@ function createMobileShellRuntime(_ref) {
     addMobileMainCloseButton();
     document.body.classList.add(MOBILE_LAYOUT_CLASS, 'sidebar-expanded');
     document.body.classList.remove('sidebar-fully-collapsed');
-    hideMainArea();
+    queueAutoShowMainArea();
+    applyMobileEntryVisibility();
     sidebarNavStore === null || sidebarNavStore === void 0 || sidebarNavStore.setIsExpanded(true);
   }
   function applyDesktopLayout() {
     removeMobileMainCloseButton();
     document.body.classList.remove(MOBILE_LAYOUT_CLASS);
     document.body.classList.remove(MOBILE_MAIN_VISIBLE_CLASS);
+    autoShowMainAreaPending = false;
     resetMainArea();
     sidebarNavStore === null || sidebarNavStore === void 0 || sidebarNavStore.setIsExpanded(!document.body.classList.contains('sidebar-fully-collapsed'));
   }
@@ -58325,7 +58397,8 @@ function createMobileShellRuntime(_ref) {
       addMobileMainCloseButton();
       document.body.classList.add(MOBILE_LAYOUT_CLASS, 'sidebar-expanded');
       document.body.classList.remove('sidebar-fully-collapsed');
-      hideMainArea();
+      queueAutoShowMainArea();
+      applyMobileEntryVisibility();
     } else {
       removeMobileMainCloseButton();
       document.body.classList.add('sidebar-expanded');
@@ -58357,23 +58430,21 @@ function createMobileShellRuntime(_ref) {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
       if (target.closest('.chat-manager-chat-list-item')) {
-        showMainArea();
+        showMainAreaWithPreference();
       }
     };
     const onNavigate = event => {
       var _event$detail;
       const source = event === null || event === void 0 || (_event$detail = event.detail) === null || _event$detail === void 0 ? void 0 : _event$detail.source;
       if (source === 'quick-switch') return;
-      showMainArea();
+      showMainAreaWithPreference();
     };
     const onHomeEntityOpen = () => {
       if (!isMobileLayoutActive()) return;
       if (typeof setActiveSidebarTab === 'function') {
         void setActiveSidebarTab('home');
       }
-      if (typeof showMainArea === 'function') {
-        showMainArea();
-      }
+      showMainAreaWithPreference();
     };
     leftSidebar.addEventListener('click', onSidebarClick);
     if (chatManagerNavigateEvent) {
@@ -58394,9 +58465,7 @@ function createMobileShellRuntime(_ref) {
     if (!route || route.view !== 'entity') return;
     const activeTab = getActiveNavTab();
     if (activeTab !== 'home') return;
-    if (typeof showMainArea === 'function') {
-      showMainArea();
-    }
+    showMainAreaWithPreference();
   }
   function attachHomeRouteVisibility() {
     if (homeRouteUnsubscribe || typeof subscribeHomeRouteStore !== 'function') return () => {};
@@ -58416,15 +58485,18 @@ function createMobileShellRuntime(_ref) {
   return {
     mount,
     unmount,
-    syncMainVisibility,
+    syncMainVisibility: () => {
+      syncMainVisibility();
+      maybeAutoShowMainArea();
+    },
     layout: {
       classes: layoutState.classes,
       isActive: isMobileLayoutActive,
       initialize: initializeLayout,
       attachSidebarInteractions,
       attachTouchGestures,
-      showMainArea,
-      hideMainArea,
+      showMainArea: showMainAreaWithPreference,
+      hideMainArea: hideMainAreaWithPreference,
       resetMainArea
     }
   };
@@ -58446,7 +58518,9 @@ function createMobileRuntime(_ref) {
     getCurrentChatId,
     sidebarNavStore,
     setActiveSidebarTab,
-    personaAvatarWatcher
+    personaAvatarWatcher,
+    getMobileMainVisiblePreference,
+    setMobileMainVisiblePreference
   } = _ref;
   const showMainArea = () => showMobileMainArea({
     contentColumn,
@@ -58469,6 +58543,8 @@ function createMobileRuntime(_ref) {
     sidebarNavStore,
     setActiveSidebarTab,
     personaAvatarWatcher,
+    getMobileMainVisiblePreference,
+    setMobileMainVisiblePreference,
     showMainArea,
     hideMainArea,
     resetMainArea
@@ -58584,6 +58660,18 @@ function createShell(_ref) {
     appWrapper.append(leftSidebar);
   }
   appWrapper.append(contentColumn);
+  const resolveMobileMainVisiblePreference = () => {
+    var _globalStateStore$get;
+    const value = globalStateStore === null || globalStateStore === void 0 || (_globalStateStore$get = globalStateStore.getState) === null || _globalStateStore$get === void 0 || (_globalStateStore$get = _globalStateStore$get.call(globalStateStore)) === null || _globalStateStore$get === void 0 ? void 0 : _globalStateStore$get.mobileMainVisible;
+    return typeof value === 'boolean' ? value : null;
+  };
+  const persistMobileMainVisiblePreference = visible => {
+    var _globalStateStore$set;
+    if (typeof visible !== 'boolean') return;
+    globalStateStore === null || globalStateStore === void 0 || (_globalStateStore$set = globalStateStore.setState) === null || _globalStateStore$set === void 0 || _globalStateStore$set.call(globalStateStore, {
+      mobileMainVisible: visible
+    });
+  };
   const mobile = createMobileRuntime({
     appWrapper,
     contentColumn,
@@ -58592,7 +58680,9 @@ function createShell(_ref) {
     getCurrentChatId: context.getCurrentChatId,
     sidebarNavStore,
     setActiveSidebarTab: mainContent.actions.setActiveSidebarTab,
-    personaAvatarWatcher: mainContent.watchers.personaAvatarWatcher
+    personaAvatarWatcher: mainContent.watchers.personaAvatarWatcher,
+    getMobileMainVisiblePreference: resolveMobileMainVisiblePreference,
+    setMobileMainVisiblePreference: persistMobileMainVisiblePreference
   });
   return {
     elements: {
