@@ -32117,7 +32117,7 @@ const Drawer = {
 
 
 ;// ./src/components/ui/drawer.jsx
-const drawer_excluded = ["autoFocus", "onOpenChange"],
+const drawer_excluded = ["autoFocus", "onOpenChange", "modal"],
   drawer_excluded2 = ["className"],
   drawer_excluded3 = ["className", "children", "container", "onOpenAutoFocus", "tabIndex"],
   drawer_excluded4 = ["className"],
@@ -32138,6 +32138,9 @@ function drawer_objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; v
 const POPUP_SELECTOR = 'dialog.popup[open], dialog.popup[opening]';
 const POPUP_CLOSE_GUARD_CLASS = 'astra-mobile-popup-closing';
 const LEGACY_POPUP_IDS = ['shadow_popup', 'bulk_tag_shadow_popup'];
+const DrawerPopupContext = /*#__PURE__*/react.createContext({
+  stPopupActive: false
+});
 const isStPopupOpen = () => {
   if (typeof document === 'undefined') return false;
   return Boolean(document.querySelector(POPUP_SELECTOR));
@@ -32156,28 +32159,94 @@ const isStPopupClosing = () => {
   if (typeof document === 'undefined') return false;
   return Boolean((_document$body = document.body) === null || _document$body === void 0 ? void 0 : _document$body.classList.contains(POPUP_CLOSE_GUARD_CLASS));
 };
+const isAnyPopupActive = () => isStPopupOpen() || isLegacyPopupOpen() || isStPopupClosing();
 const shouldBlockDrawerClose = () => {
   if (typeof document === 'undefined') return false;
-  const body = document.body;
-  if (!body || !body.classList.contains('astra-mobile-layout')) return false;
-  return isStPopupOpen() || isLegacyPopupOpen() || isStPopupClosing();
+  return isAnyPopupActive();
+};
+const useStPopupActive = () => {
+  const [isActive, setIsActive] = react.useState(false);
+  react.useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const update = () => {
+      const nextValue = isAnyPopupActive();
+      setIsActive(prevValue => prevValue === nextValue ? prevValue : nextValue);
+    };
+    let rafId = null;
+    const queueUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        update();
+      });
+    };
+    update();
+    const observer = new MutationObserver(mutations => {
+      for (const mutation of mutations) {
+        if (mutation.type === 'childList') {
+          queueUpdate();
+          return;
+        }
+        const target = mutation.target;
+        if (!(target instanceof Element)) continue;
+        if (target.tagName === 'DIALOG' && target.classList.contains('popup')) {
+          queueUpdate();
+          return;
+        }
+        if (LEGACY_POPUP_IDS.includes(target.id)) {
+          queueUpdate();
+          return;
+        }
+      }
+    });
+    const observerTarget = document.body || document.documentElement;
+    if (observerTarget) {
+      observer.observe(observerTarget, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['open', 'opening', 'style', 'class']
+      });
+    }
+    const handleDialogEvent = () => queueUpdate();
+    document.addEventListener('close', handleDialogEvent, true);
+    document.addEventListener('cancel', handleDialogEvent, true);
+    return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      observer.disconnect();
+      document.removeEventListener('close', handleDialogEvent, true);
+      document.removeEventListener('cancel', handleDialogEvent, true);
+    };
+  }, []);
+  return isActive;
 };
 const drawer_Drawer = _ref => {
   let {
       autoFocus = true,
-      onOpenChange
+      onOpenChange,
+      modal
     } = _ref,
     props = drawer_objectWithoutProperties(_ref, drawer_excluded);
+  const stPopupActive = useStPopupActive();
+  const resolvedModal = stPopupActive ? false : modal;
   const handleOpenChange = react.useCallback(nextOpen => {
     if (!nextOpen && shouldBlockDrawerClose()) return;
     if (typeof onOpenChange === 'function') {
       onOpenChange(nextOpen);
     }
   }, [onOpenChange]);
-  return /*#__PURE__*/(0,jsx_runtime.jsx)(Drawer.Root, drawer_objectSpread({
-    autoFocus: autoFocus,
-    onOpenChange: handleOpenChange
-  }, props));
+  return /*#__PURE__*/(0,jsx_runtime.jsx)(DrawerPopupContext.Provider, {
+    value: {
+      stPopupActive
+    },
+    children: /*#__PURE__*/(0,jsx_runtime.jsx)(Drawer.Root, drawer_objectSpread({
+      autoFocus: autoFocus,
+      modal: resolvedModal,
+      onOpenChange: handleOpenChange
+    }, props))
+  });
 };
 drawer_Drawer.displayName = "Drawer";
 const DrawerTrigger = Drawer.Trigger;
@@ -32188,6 +32257,10 @@ const DrawerOverlay = /*#__PURE__*/react.forwardRef((_ref2, ref) => {
       className
     } = _ref2,
     props = drawer_objectWithoutProperties(_ref2, drawer_excluded2);
+  const {
+    stPopupActive
+  } = react.useContext(DrawerPopupContext);
+  if (stPopupActive) return null;
   return /*#__PURE__*/(0,jsx_runtime.jsx)(Drawer.Overlay, drawer_objectSpread({
     ref: ref,
     className: utils_cn("astra-drawer__overlay fixed inset-0 z-50 bg-black/80 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0", className)
