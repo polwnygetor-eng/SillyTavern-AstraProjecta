@@ -3,9 +3,36 @@ import { Drawer as DrawerPrimitive } from "vaul";
 
 import { cn } from "@/lib/utils";
 
-const Drawer = ({ autoFocus = true, ...props }) => (
-  <DrawerPrimitive.Root autoFocus={autoFocus} {...props} />
-);
+const POPUP_SELECTOR = 'dialog.popup[open], dialog.popup[opening]'
+
+const isStPopupOpen = () => {
+  if (typeof document === 'undefined') return false
+  return Boolean(document.querySelector(POPUP_SELECTOR))
+}
+
+const shouldBlockDrawerClose = () => {
+  if (typeof document === 'undefined') return false
+  const body = document.body
+  if (!body || !body.classList.contains('astra-mobile-layout')) return false
+  return isStPopupOpen()
+}
+
+const Drawer = ({ autoFocus = true, onOpenChange, ...props }) => {
+  const handleOpenChange = React.useCallback((nextOpen) => {
+    if (!nextOpen && shouldBlockDrawerClose()) return
+    if (typeof onOpenChange === 'function') {
+      onOpenChange(nextOpen)
+    }
+  }, [onOpenChange])
+
+  return (
+    <DrawerPrimitive.Root
+      autoFocus={autoFocus}
+      onOpenChange={handleOpenChange}
+      {...props}
+    />
+  )
+};
 Drawer.displayName = "Drawer";
 
 const DrawerTrigger = DrawerPrimitive.Trigger;

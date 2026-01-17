@@ -32117,7 +32117,7 @@ const Drawer = {
 
 
 ;// ./src/components/ui/drawer.jsx
-const drawer_excluded = ["autoFocus"],
+const drawer_excluded = ["autoFocus", "onOpenChange"],
   drawer_excluded2 = ["className"],
   drawer_excluded3 = ["className", "children", "container", "onOpenAutoFocus", "tabIndex"],
   drawer_excluded4 = ["className"],
@@ -32135,13 +32135,32 @@ function drawer_objectWithoutPropertiesLoose(r, e) { if (null == r) return {}; v
 
 
 
+const POPUP_SELECTOR = 'dialog.popup[open], dialog.popup[opening]';
+const isStPopupOpen = () => {
+  if (typeof document === 'undefined') return false;
+  return Boolean(document.querySelector(POPUP_SELECTOR));
+};
+const shouldBlockDrawerClose = () => {
+  if (typeof document === 'undefined') return false;
+  const body = document.body;
+  if (!body || !body.classList.contains('astra-mobile-layout')) return false;
+  return isStPopupOpen();
+};
 const drawer_Drawer = _ref => {
   let {
-      autoFocus = true
+      autoFocus = true,
+      onOpenChange
     } = _ref,
     props = drawer_objectWithoutProperties(_ref, drawer_excluded);
+  const handleOpenChange = react.useCallback(nextOpen => {
+    if (!nextOpen && shouldBlockDrawerClose()) return;
+    if (typeof onOpenChange === 'function') {
+      onOpenChange(nextOpen);
+    }
+  }, [onOpenChange]);
   return /*#__PURE__*/(0,jsx_runtime.jsx)(Drawer.Root, drawer_objectSpread({
-    autoFocus: autoFocus
+    autoFocus: autoFocus,
+    onOpenChange: handleOpenChange
   }, props));
 };
 drawer_Drawer.displayName = "Drawer";

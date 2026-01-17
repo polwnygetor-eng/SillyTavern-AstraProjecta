@@ -188,7 +188,9 @@
     font-size: calc(var(--mainFontSize) * 0.9);
     font-weight: 500;
     margin: 3px !important;
-    border: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 50%, transparent);
+    background: var(--color-base-t10);
+    border: 1px solid var(--border-color-base);
+    border-radius: 20px;
 }
 
 #qr--bar .qr--button-expander {

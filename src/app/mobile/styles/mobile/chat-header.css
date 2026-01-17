@@ -230,7 +230,7 @@
     body.astra-mobile-layout #mobileChatFileName .mobile-chat-file-name__meta {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 2px;
         min-width: 0;
     }
 

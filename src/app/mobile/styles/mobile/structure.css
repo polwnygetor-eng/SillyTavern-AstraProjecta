@@ -171,4 +171,9 @@
         transform: translateX(0);
         pointer-events: auto;
     }
+
+    #character_popup, #world_popup {
+        overflow-y: unset;
+        width: -webkit-fill-available;
+    }
 }

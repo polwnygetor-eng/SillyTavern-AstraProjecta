@@ -9713,7 +9713,9 @@ body.astra-mobile-layout.astra-layout-input #leftSendFormToggle {
     font-size: calc(var(--mainFontSize) * 0.9);
     font-weight: 500;
     margin: 3px !important;
-    border: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 50%, transparent);
+    background: var(--color-base-t10);
+    border: 1px solid var(--border-color-base);
+    border-radius: 20px;
 }
 #qr--bar .qr--button-expander {
     border-left: 0 !important;
@@ -10438,13 +10440,11 @@ body.no-tokenCount .astra-messageMeta__token {
 	width: 100%;
 }
 @media screen and (max-width: 600px) {
-    .astra-messageActions__rightDefault svg {
+    .astra-messageActions__rightDefault svg,
+    .astra-revisionButton svg {
         width: 18px;
         height: 18px;
-    }
-    .astra-revisionButton svg {
-        width: 16px;
-        height: 16px;
+        stroke-width: 2.25;
     }
 }
 /* =============================================================
@@ -10862,6 +10862,11 @@ body.astra-mobile-layout #sidebarFooter {
         transform: translateX(0);
         pointer-events: auto;
     }
+
+    #character_popup, #world_popup {
+        overflow-y: unset;
+        width: -webkit-fill-available;
+    }
 }
 /* =============================================================
     Mobile sidebar + rail overrides
@@ -11247,7 +11252,7 @@ body.astra-mobile-layout #sidebarFooter {
     body.astra-mobile-layout #mobileChatFileName .mobile-chat-file-name__meta {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
+        gap: 2px;
         min-width: 0;
     }
 
