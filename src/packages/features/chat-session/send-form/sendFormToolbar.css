@@ -46,6 +46,13 @@
     border-radius: 12px;
 }
 
+.reasoning_edit_textarea,
+.edit_textarea {
+    padding: 8px;
+    line-height: calc(var(--mainFontSize) + .5rem);
+    border-radius: 12px;
+}
+
 #send_textarea {
     height: unset;
     font-size: var(--mainFontSize);
@@ -730,6 +737,7 @@ body.astra-mobile-layout #send_textarea {
     overflow: hidden;
     white-space: wrap;
     text-overflow: ellipsis;
+    line-height: 1.65;
 }
 
 body.astra-mobile-layout.astra-layout-input #form_sheld {
@@ -743,6 +751,7 @@ body.astra-mobile-layout.astra-layout-input #send_textarea {
     overflow-y: auto;
     white-space: pre-wrap;
     text-overflow: clip;
+    line-height: calc(var(--mainFontSize) + .5rem);
 }
 
 body.astra-mobile-layout.astra-layout-input #leftSendForm {

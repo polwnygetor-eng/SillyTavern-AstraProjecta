@@ -8922,6 +8922,12 @@ body.waifuMode .zoomed_avatar,
     border: 1px solid var(--color-base-t20);
     border-radius: 12px;
 }
+.reasoning_edit_textarea,
+.edit_textarea {
+    padding: 8px;
+    line-height: calc(var(--mainFontSize) + .5rem);
+    border-radius: 12px;
+}
 #send_textarea {
     height: unset;
     font-size: var(--mainFontSize);
@@ -9525,6 +9531,7 @@ body.astra-mobile-layout #send_textarea {
     overflow: hidden;
     white-space: wrap;
     text-overflow: ellipsis;
+    line-height: 1.65;
 }
 body.astra-mobile-layout.astra-layout-input #form_sheld {
     --safe-bottom: 0px;
@@ -9536,6 +9543,7 @@ body.astra-mobile-layout.astra-layout-input #send_textarea {
     overflow-y: auto;
     white-space: pre-wrap;
     text-overflow: clip;
+    line-height: calc(var(--mainFontSize) + .5rem);
 }
 body.astra-mobile-layout.astra-layout-input #leftSendForm {
     max-width: 0;
@@ -9713,8 +9721,8 @@ body.astra-mobile-layout.astra-layout-input #leftSendFormToggle {
     font-size: calc(var(--mainFontSize) * 0.9);
     font-weight: 500;
     margin: 3px !important;
-    background: var(--color-base-t10);
-    border: 1px solid var(--border-color-base);
+    background: var(--surface-base);
+    border: 1px solid var(--color-base-t10);
     border-radius: 20px;
 }
 #qr--bar .qr--button-expander {
