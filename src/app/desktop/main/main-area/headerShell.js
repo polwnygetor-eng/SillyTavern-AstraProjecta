@@ -24,7 +24,8 @@ export function createMainHeaderShell({ document }) {
 	characterAvatar.id = 'characterAvatar'
 	characterAvatar.className = 'character-avatar'
 	characterAvatar.alt = 'Character Avatar'
-	characterAvatar.loading = 'lazy'
+	characterAvatar.loading = 'eager'
+	characterAvatar.setAttribute('fetchpriority', 'high')
 	characterAvatar.decoding = 'async'
 
 	avatarWrapper.append(characterAvatar)

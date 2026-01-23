@@ -578,6 +578,9 @@ export function createCurrent({
         onPreviewLoaded: ({ chatId, preview }) => {
             try { chatListView.updatePreview?.(chatId, preview); } catch {}
         },
+        onCreationLoaded: ({ chatId, chat }) => {
+            try { chatListView.updateCreation?.(chatId, chat); } catch {}
+        },
     });
     const EVENT_CHAT_CHANGED = 'chat_id_changed';
     const EVENT_GROUP_UPDATED = 'group_updated';
@@ -702,7 +705,7 @@ export function createCurrent({
     } catch {}
 
     subscribeEvent(EVENT_CHAT_CHANGED, (nextChatId) => {
-        scheduleBackgroundRefresh({ immediate: true, chatId: nextChatId });
+        chatListView.updateSelection?.(nextChatId);
         refreshQuickSwitchForContext();
     });
     subscribeEvent(EVENT_GROUP_UPDATED, () => {

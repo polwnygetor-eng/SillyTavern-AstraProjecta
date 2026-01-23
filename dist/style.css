@@ -1993,7 +1993,7 @@ body.movingUI ::-webkit-scrollbar-thumb:vertical {
     padding: 0 12px;
 }
 body.astra-mobile-layout #primaryTopBar {
-    padding: 0 4px;
+    padding: 0 8px;
 }
 #primaryBarLeft,
 #primaryBarRight {
@@ -5632,7 +5632,7 @@ body.sidebar-expanded:has(#contentColumn[data-active-main="extensions"])
 }
 .astra-home-card__name {
     margin: 0;
-    font-size: var(--text-base);
+    font-size: var(--text-lg);
     font-weight: var(--font-weight-semibold);
     text-shadow: var(--text-shadow-base);
     display: -webkit-box;
@@ -9803,6 +9803,7 @@ body.astra-mobile-layout.astra-layout-input #leftSendFormToggle {
 }
 #chat .mes {
     flex-direction: column;
+    padding: 16px;
 
     .mes_block,
     .mes_text {
@@ -10453,6 +10454,10 @@ body.no-tokenCount .astra-messageMeta__token {
         width: 18px;
         height: 18px;
         stroke-width: 2.25;
+    }
+
+    #chat .mes {
+        padding: 12px;
     }
 }
 /* =============================================================

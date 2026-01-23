@@ -173,6 +173,7 @@ async function renderGroupComposite(entity, options) {
 
 export async function getCompositeAvatar(entity, options = {}) {
 	const fallback = options.fallback || DEFAULT_AVATAR
+	const preload = options.preload !== false
 	if (!entity) return fallback
 
 	try {
@@ -187,6 +188,7 @@ export async function getCompositeAvatar(entity, options = {}) {
 				(idString ? resolveThumbUrl('avatar', idString) : '') ||
 				makeThumbnailUrl(entity.avatar)
 			const primaryThumb = thumb || sources.full || fallback
+			if (!preload) return primaryThumb
 			const loaded = await loadImage(primaryThumb)
 			if (loaded && isImageReady(loaded)) {
 				return primaryThumb

@@ -215,6 +215,7 @@ export function createMainAreaModule({
 	}
 
 	let avatarRequestId = 0
+	let characterDisplayRequestId = 0
 
 	async function applyAvatar(entity) {
 		const fallback = getDefaultAvatar()
@@ -226,19 +227,25 @@ export function createMainAreaModule({
 		}
 
 		let source = fallback
+		if (characterAvatar.src !== fallback) {
+			characterAvatar.src = fallback
+		}
 		try {
-			source = await getCompositeAvatar(entity, { fallback, size: 32 })
+			source = await getCompositeAvatar(entity, { fallback, size: 32, preload: false })
 		} catch {
 			source = fallback
 		}
 
 		if (requestId !== avatarRequestId) return
-		characterAvatar.src = typeof source === 'string' && source.trim() ? source : fallback
+		const nextSource = typeof source === 'string' && source.trim() ? source : fallback
+		characterAvatar.src = nextSource
+		return nextSource
 	}
 
 	async function updateCharacterDisplay() {
+		const displayRequestId = ++characterDisplayRequestId
 		const { entity, isGroup } = entityContext.resolveCurrentEntity()
-		await applyAvatar(entity, isGroup)
+		const avatarPromise = applyAvatar(entity, isGroup)
 
 		const name = entityContext.getEntityName(entity)
 		characterNameLabel.textContent = name
@@ -293,6 +300,20 @@ export function createMainAreaModule({
 		}
 
 		notifyCharacterDisplaySubscribers()
+
+		if (avatarPromise && typeof avatarPromise.then === 'function') {
+			avatarPromise
+				.then(() => {
+					if (displayRequestId !== characterDisplayRequestId) return
+					if (!latestCharacterDisplayState) return
+					latestCharacterDisplayState = {
+						...latestCharacterDisplayState,
+						avatarSrc: characterAvatar.src,
+					}
+					notifyCharacterDisplaySubscribers()
+				})
+				.catch(() => {})
+		}
 	}
 
 	return {

@@ -1425,7 +1425,7 @@
 
 .astra-home-card__name {
     margin: 0;
-    font-size: var(--text-base);
+    font-size: var(--text-lg);
     font-weight: var(--font-weight-semibold);
     text-shadow: var(--text-shadow-base);
     display: -webkit-box;

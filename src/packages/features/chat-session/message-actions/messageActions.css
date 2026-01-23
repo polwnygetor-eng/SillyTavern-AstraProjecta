@@ -1,5 +1,6 @@
 #chat .mes {
     flex-direction: column;
+    padding: 16px;
 
     .mes_block,
     .mes_text {
@@ -754,5 +755,9 @@ body.no-tokenCount .astra-messageMeta__token {
         width: 18px;
         height: 18px;
         stroke-width: 2.25;
+    }
+
+    #chat .mes {
+        padding: 12px;
     }
 }
