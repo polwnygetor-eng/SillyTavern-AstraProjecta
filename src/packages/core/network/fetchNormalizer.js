@@ -1,10 +1,49 @@
 const FETCH_NORMALIZER_KEY = '__astra_hasPatchedFetch'
+const SANITIZE_FILENAME_PATH = '/api/files/sanitize-filename'
 
 /**
  * Normalizes problematic fetch URLs (e.g. ":7860/character_list") by attaching
  * the current location's protocol/hostname so the request becomes valid.
  * Mirrors the prior behavior but lives under packages/core.
  */
+function isSanitizeFilenameRequest(inputUrl, locationOrigin) {
+	if (!inputUrl || typeof inputUrl !== 'string') return false
+
+	try {
+		const resolved = new URL(inputUrl, locationOrigin)
+		return resolved.pathname === SANITIZE_FILENAME_PATH
+	} catch {
+		return inputUrl.includes(SANITIZE_FILENAME_PATH)
+	}
+}
+
+function parseSanitizeFilenameBody(body) {
+	if (typeof body !== 'string' || !body.trim()) return null
+	try {
+		return JSON.parse(body)
+	} catch {
+		return null
+	}
+}
+
+function shouldStubSanitizeFilename(input, init, locationOrigin) {
+	const url = typeof input === 'string' ? input : input?.url
+	if (!isSanitizeFilenameRequest(url, locationOrigin)) return false
+	const payload = parseSanitizeFilenameBody(init?.body)
+	if (!payload) return false
+	const fileName = typeof payload.fileName === 'string' ? payload.fileName.trim() : ''
+	return !fileName
+}
+
+function createEmptySanitizeResponse() {
+	return Promise.resolve(
+		new Response(JSON.stringify({ fileName: '' }), {
+			status: 200,
+			headers: { 'Content-Type': 'application/json' },
+		}),
+	)
+}
+
 export function installFetchNormalizer() {
 	if (globalThis[FETCH_NORMALIZER_KEY]) return
 
@@ -60,6 +99,10 @@ export function installFetchNormalizer() {
 			}
 		} catch (error) {
 			console.warn('[AstraProjecta] Failed to normalize fetch input', error)
+		}
+
+		if (shouldStubSanitizeFilename(normalizedInput, init, location?.origin)) {
+			return createEmptySanitizeResponse()
 		}
 
 		return originalFetch.call(this, normalizedInput, init)

@@ -659,12 +659,48 @@ __webpack_require__.d(helpers_namespaceObject, {
 
 ;// ./src/packages/core/network/fetchNormalizer.js
 const FETCH_NORMALIZER_KEY = '__astra_hasPatchedFetch';
+const SANITIZE_FILENAME_PATH = '/api/files/sanitize-filename';
 
 /**
  * Normalizes problematic fetch URLs (e.g. ":7860/character_list") by attaching
  * the current location's protocol/hostname so the request becomes valid.
  * Mirrors the prior behavior but lives under packages/core.
  */
+function isSanitizeFilenameRequest(inputUrl, locationOrigin) {
+  if (!inputUrl || typeof inputUrl !== 'string') return false;
+  try {
+    const resolved = new URL(inputUrl, locationOrigin);
+    return resolved.pathname === SANITIZE_FILENAME_PATH;
+  } catch (_unused) {
+    return inputUrl.includes(SANITIZE_FILENAME_PATH);
+  }
+}
+function parseSanitizeFilenameBody(body) {
+  if (typeof body !== 'string' || !body.trim()) return null;
+  try {
+    return JSON.parse(body);
+  } catch (_unused2) {
+    return null;
+  }
+}
+function shouldStubSanitizeFilename(input, init, locationOrigin) {
+  const url = typeof input === 'string' ? input : input === null || input === void 0 ? void 0 : input.url;
+  if (!isSanitizeFilenameRequest(url, locationOrigin)) return false;
+  const payload = parseSanitizeFilenameBody(init === null || init === void 0 ? void 0 : init.body);
+  if (!payload) return false;
+  const fileName = typeof payload.fileName === 'string' ? payload.fileName.trim() : '';
+  return !fileName;
+}
+function createEmptySanitizeResponse() {
+  return Promise.resolve(new Response(JSON.stringify({
+    fileName: ''
+  }), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json'
+    }
+  }));
+}
 function installFetchNormalizer() {
   if (globalThis[FETCH_NORMALIZER_KEY]) return;
   const root = typeof window !== 'undefined' ? window : globalThis;
@@ -722,6 +758,9 @@ function installFetchNormalizer() {
       }
     } catch (error) {
       console.warn('[AstraProjecta] Failed to normalize fetch input', error);
+    }
+    if (shouldStubSanitizeFilename(normalizedInput, init, location === null || location === void 0 ? void 0 : location.origin)) {
+      return createEmptySanitizeResponse();
     }
     return originalFetch.call(this, normalizedInput, init);
   };
@@ -4470,6 +4509,7 @@ async function renderGroupComposite(entity, options) {
 async function getCompositeAvatar(entity) {
   let options = arguments.length > 1 && arguments[1] !== undefined ? arguments[1] : {};
   const fallback = options.fallback || DEFAULT_AVATAR;
+  const preload = options.preload !== false;
   if (!entity) return fallback;
   try {
     const candidateUrl = entity.avatar_url;
@@ -4481,6 +4521,7 @@ async function getCompositeAvatar(entity) {
       });
       const thumb = sources.thumb || (idString ? resolveThumbUrl('avatar', idString) : '') || makeThumbnailUrl(entity.avatar);
       const primaryThumb = thumb || sources.full || fallback;
+      if (!preload) return primaryThumb;
       const loaded = await loadImage(primaryThumb);
       if (loaded && isImageReady(loaded)) {
         return primaryThumb;
@@ -33024,7 +33065,8 @@ function createMainHeaderShell(_ref) {
   characterAvatar.id = 'characterAvatar';
   characterAvatar.className = 'character-avatar';
   characterAvatar.alt = 'Character Avatar';
-  characterAvatar.loading = 'lazy';
+  characterAvatar.loading = 'eager';
+  characterAvatar.setAttribute('fetchpriority', 'high');
   characterAvatar.decoding = 'async';
   avatarWrapper.append(characterAvatar);
   const characterName = document.createElement('div');
@@ -34700,6 +34742,7 @@ function createMainAreaModule(_ref) {
     eventSource.on(eventTypes.CHAT_CHANGED, handleChatChanged);
   }
   let avatarRequestId = 0;
+  let characterDisplayRequestId = 0;
   async function applyAvatar(entity) {
     const fallback = getDefaultAvatar();
     const requestId = ++avatarRequestId;
@@ -34708,23 +34751,30 @@ function createMainAreaModule(_ref) {
       characterAvatar.src = fallback;
     };
     let source = fallback;
+    if (characterAvatar.src !== fallback) {
+      characterAvatar.src = fallback;
+    }
     try {
       source = await getCompositeAvatar(entity, {
         fallback,
-        size: 32
+        size: 32,
+        preload: false
       });
     } catch (_unused) {
       source = fallback;
     }
     if (requestId !== avatarRequestId) return;
-    characterAvatar.src = typeof source === 'string' && source.trim() ? source : fallback;
+    const nextSource = typeof source === 'string' && source.trim() ? source : fallback;
+    characterAvatar.src = nextSource;
+    return nextSource;
   }
   async function updateCharacterDisplay() {
+    const displayRequestId = ++characterDisplayRequestId;
     const {
       entity,
       isGroup
     } = entityContext.resolveCurrentEntity();
-    await applyAvatar(entity, isGroup);
+    const avatarPromise = applyAvatar(entity, isGroup);
     const name = entityContext.getEntityName(entity);
     characterNameLabel.textContent = name;
     characterNameLabel.title = name;
@@ -34776,6 +34826,16 @@ function createMainAreaModule(_ref) {
       avatarSrc: characterAvatar.src
     };
     notifyCharacterDisplaySubscribers();
+    if (avatarPromise && typeof avatarPromise.then === 'function') {
+      avatarPromise.then(() => {
+        if (displayRequestId !== characterDisplayRequestId) return;
+        if (!latestCharacterDisplayState) return;
+        latestCharacterDisplayState = mainAreaModule_objectSpread(mainAreaModule_objectSpread({}, latestCharacterDisplayState), {}, {
+          avatarSrc: characterAvatar.src
+        });
+        notifyCharacterDisplaySubscribers();
+      }).catch(() => {});
+    }
   }
   return {
     elements: {
@@ -36739,7 +36799,8 @@ async function fetchGroupCreation(chatId, headers) {
 function createChatCreationLoader() {
   let {
     requestHeadersFactory,
-    toMoment
+    toMoment,
+    onCreationLoaded
   } = arguments.length > 0 && arguments[0] !== undefined ? arguments[0] : {};
   const cache = new Map();
   function toMomentSafe(value) {
@@ -36750,6 +36811,29 @@ function createChatCreationLoader() {
       return result && typeof result === 'object' ? result : null;
     } catch (_unused4) {
       return null;
+    }
+  }
+  function emitCreation(_ref4) {
+    var _chat$file_name;
+    let {
+      chat,
+      creation,
+      scope
+    } = _ref4;
+    const chatId = String((_chat$file_name = chat === null || chat === void 0 ? void 0 : chat.file_name) !== null && _chat$file_name !== void 0 ? _chat$file_name : '').trim();
+    if (!chatId) return;
+    if (typeof onCreationLoaded === 'function') {
+      try {
+        onCreationLoaded({
+          chatId,
+          chat,
+          creation,
+          scopeType: (scope === null || scope === void 0 ? void 0 : scope.type) || null,
+          scopeId: (scope === null || scope === void 0 ? void 0 : scope.id) || null
+        });
+      } catch (_unused5) {
+        /* ignore callback errors */
+      }
     }
   }
   async function load(scope, chat, headers) {
@@ -36770,7 +36854,7 @@ function createChatCreationLoader() {
     }
     try {
       return await cache.get(cacheKey);
-    } catch (_unused5) {
+    } catch (_unused6) {
       cache.delete(cacheKey);
       return null;
     }
@@ -36801,6 +36885,11 @@ function createChatCreationLoader() {
       const creation = await load(scope, chat, headers);
       if (creation) {
         applyCreation(chat, creation);
+        emitCreation({
+          chat,
+          creation,
+          scope
+        });
       }
     };
     if (normalizedPriority) {
@@ -36863,7 +36952,8 @@ function createChatListController(_ref) {
     getContext,
     toMoment,
     requestHeadersFactory,
-    onPreviewLoaded
+    onPreviewLoaded,
+    onCreationLoaded
   } = _ref;
   const PAGE_SIZE = 10;
   const SHOW_ALL_INITIAL_PAGES = 3;
@@ -36883,7 +36973,8 @@ function createChatListController(_ref) {
   });
   const creationLoader = createChatCreationLoader({
     requestHeadersFactory,
-    toMoment: momentify
+    toMoment: momentify,
+    onCreationLoaded
   });
   async function loadRaw(query) {
     const q = String(query || '').trim();
@@ -36995,16 +37086,16 @@ function createChatListController(_ref) {
         isAutoPaging
       } = paginate(sortedItems, isSearchMode);
       try {
-        await backgroundLoader.hydrate(toRender, ctx, {
+        backgroundLoader.hydrate(toRender, ctx, {
           priorityChatId: currentChatId
-        });
+        }).catch(() => {});
       } catch (_unused) {
         /* soft-fail */
       }
       try {
-        await creationLoader.hydrate(toRender, ctx, {
+        creationLoader.hydrate(toRender, ctx, {
           priorityChatId: currentChatId
-        });
+        }).catch(() => {});
       } catch (_unused2) {
         /* soft-fail */
       }
@@ -38191,35 +38282,68 @@ function shouldBlockWebpEverywhere() {
   const globalFlag = (_window$AstraProjecta = window.AstraProjecta) === null || _window$AstraProjecta === void 0 ? void 0 : _window$AstraProjecta.disableWebpChatPreviews;
   return typeof globalFlag === 'boolean' ? globalFlag : false;
 }
+function buildPreviewSignature(previewBg) {
+  if (!previewBg) return '';
+  const cssImage = typeof previewBg.cssImage === 'string' ? previewBg.cssImage : '';
+  const previewUrl = typeof previewBg.previewUrl === 'string' ? previewBg.previewUrl : '';
+  const originalUrl = typeof previewBg.originalUrl === 'string' ? previewBg.originalUrl : '';
+  const source = typeof previewBg.source === 'string' ? previewBg.source : '';
+  return "".concat(previewUrl, "::").concat(cssImage, "::").concat(originalUrl, "::").concat(source);
+}
+function getPreviewState(previewBg) {
+  if (!(previewBg !== null && previewBg !== void 0 && previewBg.cssImage)) {
+    return {
+      signature: '',
+      blocked: false
+    };
+  }
+  const blocked = isWebpPreview(previewBg) && (shouldBlockWebpEverywhere() || isLikelyMobileDevice());
+  if (blocked) {
+    return {
+      signature: '',
+      blocked: true
+    };
+  }
+  return {
+    signature: buildPreviewSignature(previewBg),
+    blocked: false
+  };
+}
+function getPreviewSignature(previewBg) {
+  return getPreviewState(previewBg).signature;
+}
 function chat_preview_utils_applyPreviewToElement(element, previewBg) {
   if (!element) return;
-  const shouldBlockPreview = Boolean(previewBg === null || previewBg === void 0 ? void 0 : previewBg.cssImage) && isWebpPreview(previewBg) && (shouldBlockWebpEverywhere() || isLikelyMobileDevice());
-  if (shouldBlockPreview) {
-    element.classList.remove('has-chat-bg');
-    element.style.removeProperty('--chat-preview-image');
-    delete element.dataset.previewBg;
-    delete element.dataset.previewSource;
+  const {
+    signature: nextSignature,
+    blocked
+  } = getPreviewState(previewBg);
+  const currentSignature = element.dataset.previewSignature || '';
+  const hasPreview = element.classList.contains('has-chat-bg');
+  if (currentSignature === nextSignature && (nextSignature && hasPreview || !nextSignature && !hasPreview)) {
     return;
   }
-  if (previewBg !== null && previewBg !== void 0 && previewBg.cssImage) {
-    element.classList.add('has-chat-bg');
-    element.style.setProperty('--chat-preview-image', previewBg.cssImage);
-    if (previewBg.previewUrl) {
-      element.dataset.previewBg = previewBg.previewUrl;
-    } else {
-      delete element.dataset.previewBg;
-    }
-    if (previewBg.source) {
-      element.dataset.previewSource = previewBg.source;
-    } else {
-      delete element.dataset.previewSource;
-    }
-  } else {
+  if (blocked || !nextSignature) {
     element.classList.remove('has-chat-bg');
     element.style.removeProperty('--chat-preview-image');
     delete element.dataset.previewBg;
     delete element.dataset.previewSource;
+    delete element.dataset.previewSignature;
+    return;
   }
+  element.classList.add('has-chat-bg');
+  element.style.setProperty('--chat-preview-image', previewBg.cssImage);
+  if (previewBg.previewUrl) {
+    element.dataset.previewBg = previewBg.previewUrl;
+  } else {
+    delete element.dataset.previewBg;
+  }
+  if (previewBg.source) {
+    element.dataset.previewSource = previewBg.source;
+  } else {
+    delete element.dataset.previewSource;
+  }
+  element.dataset.previewSignature = nextSignature;
 }
 ;// ./src/packages/features/chat-management/current/current-chat-list-view.js
 
@@ -38250,8 +38374,34 @@ function createChatListView(_ref) {
     getActiveEntityName
   } = _ref;
   const rowRefs = new Map();
+  let lastSignature = '';
+  let lastChatOrder = [];
+  const lastChatSignatureMap = new Map();
+  const lastChatDataMap = new Map();
+  function normalizeChatId(value) {
+    return typeof value === 'string' ? value.trim().toLowerCase() : '';
+  }
+  function buildChatSignature(chat) {
+    var _chat$file_name, _chat$last_mes;
+    const previewSig = getPreviewSignature(chat === null || chat === void 0 ? void 0 : chat.previewBackground);
+    const creationSig = Number.isFinite(chat === null || chat === void 0 ? void 0 : chat.createdAt) ? String(chat.createdAt) : (chat === null || chat === void 0 ? void 0 : chat.createdAtRaw) || '';
+    return "".concat((_chat$file_name = chat === null || chat === void 0 ? void 0 : chat.file_name) !== null && _chat$file_name !== void 0 ? _chat$file_name : '', "#").concat((_chat$last_mes = chat === null || chat === void 0 ? void 0 : chat.last_mes) !== null && _chat$last_mes !== void 0 ? _chat$last_mes : '', "#").concat(previewSig, "#").concat(creationSig);
+  }
+  function rebuildSignatureFromMap() {
+    if (!lastChatOrder.length) {
+      lastSignature = '';
+      return;
+    }
+    lastSignature = lastChatOrder.map(chatId => lastChatSignatureMap.get(chatId) || '').join('|');
+  }
+  function updateSignatureForChat(chatIdLower, chat) {
+    if (!chatIdLower) return;
+    const signature = buildChatSignature(chat);
+    lastChatSignatureMap.set(chatIdLower, signature);
+    rebuildSignatureFromMap();
+  }
   function rememberRow(chatId, row) {
-    const key = typeof chatId === 'string' ? chatId.trim().toLowerCase() : '';
+    const key = normalizeChatId(chatId);
     if (!key) return;
     rowRefs.set(key, row);
   }
@@ -38259,7 +38409,7 @@ function createChatListView(_ref) {
     rowRefs.clear();
   }
   function findRow(chatId) {
-    const key = typeof chatId === 'string' ? chatId.trim().toLowerCase() : '';
+    const key = normalizeChatId(chatId);
     if (!key) return null;
     return rowRefs.get(key) || null;
   }
@@ -38281,30 +38431,79 @@ function createChatListView(_ref) {
     });
     return button;
   }
+  function updateCreationForRow(row, chat) {
+    if (!row) return;
+    const chronology = row.querySelector('.chatDates');
+    if (!chronology) return;
+    const creationInfo = chat_date_utils_formatCreationDisplay(chat);
+    const existing = chronology.querySelector('.chatCreated');
+    if (!creationInfo) {
+      if (existing) existing.remove();
+    } else if (existing) {
+      existing.textContent = creationInfo.label;
+      existing.title = creationInfo.title;
+    } else {
+      const createdEl = document.createElement('small');
+      createdEl.className = 'chatDate chatCreated';
+      createdEl.textContent = creationInfo.label;
+      createdEl.title = creationInfo.title;
+      chronology.append(createdEl);
+    }
+    row.dataset.createdAt = Number.isFinite(chat === null || chat === void 0 ? void 0 : chat.createdAt) ? String(chat.createdAt) : '';
+  }
+  function updateSelection(currentChatId) {
+    const currentLower = normalizeChatId(currentChatId);
+    rowRefs.forEach((row, chatIdLower) => {
+      row.classList.toggle('selected', currentLower && chatIdLower === currentLower);
+    });
+  }
   function render(containerEl, items, _ref3) {
     let {
       isSearchActive
     } = _ref3;
-    containerEl.innerHTML = '';
-    forgetAllRows();
     const currentId = getCurrentChatId === null || getCurrentChatId === void 0 ? void 0 : getCurrentChatId();
-    const currentIdLower = typeof currentId === 'string' ? currentId.trim().toLowerCase() : null;
+    const currentIdLower = normalizeChatId(currentId) || null;
     const nowMs = Date.now();
     const entityName = typeof getActiveEntityName === 'function' ? getActiveEntityName() : '';
     if (!items || items.length === 0) {
       const emptyMessage = isSearchActive ? 'No chats match your search.' : 'No recent chats for this entity.';
       containerEl.innerHTML = "<div class=\"chat-list-empty\">".concat(emptyMessage, "</div>");
+      lastSignature = '';
+      lastChatOrder = [];
+      lastChatSignatureMap.clear();
+      lastChatDataMap.clear();
       return;
     }
+    const signatureParts = [];
+    const order = [];
+    for (const chat of items) {
+      const chatIdLower = normalizeChatId(chat === null || chat === void 0 ? void 0 : chat.file_name);
+      order.push(chatIdLower);
+      signatureParts.push(buildChatSignature(chat));
+    }
+    const nextSignature = signatureParts.join('|');
+    if (lastSignature === nextSignature && containerEl.childElementCount > 0 && rowRefs.size > 0) {
+      updateSelection(currentId);
+      return;
+    }
+    containerEl.innerHTML = '';
+    forgetAllRows();
+    lastChatOrder = order;
+    lastChatSignatureMap.clear();
+    lastChatDataMap.clear();
     for (const chat of items) {
       const chatId = String(chat.file_name || '').trim();
-      const chatIdLower = chatId.toLowerCase();
+      const chatIdLower = normalizeChatId(chatId);
       const row = document.createElement('div');
       row.className = CHAT_ITEM_CLASS;
       row.dataset.chatId = chatId;
       row.classList.toggle('selected', currentIdLower ? chatIdLower === currentIdLower : chatId === currentId);
       chat_preview_utils_applyPreviewToElement(row, chat.previewBackground);
       rememberRow(chatId, row);
+      if (chatIdLower) {
+        lastChatSignatureMap.set(chatIdLower, buildChatSignature(chat));
+        lastChatDataMap.set(chatIdLower, chat);
+      }
       row.addEventListener('click', async () => {
         if (chatId === currentId) return;
         try {
@@ -38331,14 +38530,6 @@ function createChatListView(_ref) {
       const chronology = document.createElement('div');
       chronology.className = 'chatDates';
       chronology.append(chatDate);
-      const creationInfo = chat_date_utils_formatCreationDisplay(chat);
-      if (creationInfo) {
-        const createdEl = document.createElement('small');
-        createdEl.className = 'chatDate chatCreated';
-        createdEl.textContent = creationInfo.label;
-        createdEl.title = creationInfo.title;
-        chronology.append(createdEl);
-      }
       const chatMessage = document.createElement('div');
       chatMessage.className = 'chatMessage';
       chatMessage.textContent = chat.mes || '';
@@ -38402,18 +38593,36 @@ function createChatListView(_ref) {
       });
       tagBtn.classList.add('chatActionTag', 'chat-manager-tag-btn');
       footer.append(counterBlock, fileSize, exportJsonBtn, exportTextBtn, deleteBtn, renameBtn, tagBtn);
-      row.dataset.createdAt = Number.isFinite(chat.createdAt) ? String(chat.createdAt) : '';
       row.append(chatName, chronology, chatMessage, footer);
+      updateCreationForRow(row, chat);
       containerEl.appendChild(row);
     }
+    lastSignature = nextSignature;
   }
   return {
     render,
     updatePreview(chatId, preview) {
       const row = findRow(chatId);
       if (!row) return;
+      const chatIdLower = normalizeChatId(chatId);
+      const chat = lastChatDataMap.get(chatIdLower) || null;
+      if (chat) {
+        chat.previewBackground = preview || null;
+        updateSignatureForChat(chatIdLower, chat);
+      }
       chat_preview_utils_applyPreviewToElement(row, preview);
     },
+    updateCreation(chatId, chat) {
+      const row = findRow(chatId);
+      if (!row) return;
+      const chatIdLower = normalizeChatId(chatId);
+      if (chat && chatIdLower) {
+        lastChatDataMap.set(chatIdLower, chat);
+        updateSignatureForChat(chatIdLower, chat);
+      }
+      updateCreationForRow(row, chat);
+    },
+    updateSelection,
     itemClassName: CHAT_ITEM_CLASS
   };
 }
@@ -39411,6 +39620,16 @@ function createCurrent(_ref2) {
         var _chatListView$updateP;
         (_chatListView$updateP = chatListView.updatePreview) === null || _chatListView$updateP === void 0 || _chatListView$updateP.call(chatListView, chatId, preview);
       } catch (_unused11) {}
+    },
+    onCreationLoaded: _ref4 => {
+      let {
+        chatId,
+        chat
+      } = _ref4;
+      try {
+        var _chatListView$updateC;
+        (_chatListView$updateC = chatListView.updateCreation) === null || _chatListView$updateC === void 0 || _chatListView$updateC.call(chatListView, chatId, chat);
+      } catch (_unused12) {}
     }
   });
   const EVENT_CHAT_CHANGED = 'chat_id_changed';
@@ -39461,7 +39680,7 @@ function createCurrent(_ref2) {
         eventName,
         handler
       });
-    } catch (_unused12) {}
+    } catch (_unused13) {}
   };
   autoPager = createAutoPagerManager({
     chatListEl,
@@ -39470,7 +39689,7 @@ function createCurrent(_ref2) {
   });
   try {
     categories.renderCategoryManagerPage();
-  } catch (_unused13) {}
+  } catch (_unused14) {}
   const updateChatListDisplay = debounce(async () => {
     const query = searchInput.value.trim();
     const currentChatId = typeof getCurrentChatId === 'function' ? getCurrentChatId() : null;
@@ -39539,12 +39758,10 @@ function createCurrent(_ref2) {
         refreshQuickSwitchForContext();
       });
     });
-  } catch (_unused14) {}
+  } catch (_unused15) {}
   subscribeEvent(EVENT_CHAT_CHANGED, nextChatId => {
-    scheduleBackgroundRefresh({
-      immediate: true,
-      chatId: nextChatId
-    });
+    var _chatListView$updateS;
+    (_chatListView$updateS = chatListView.updateSelection) === null || _chatListView$updateS === void 0 || _chatListView$updateS.call(chatListView, nextChatId);
     refreshQuickSwitchForContext();
   });
   subscribeEvent(EVENT_GROUP_UPDATED, () => {
@@ -39586,7 +39803,7 @@ function createCurrent(_ref2) {
         if (ST.saveMetadataDebounced === wrappedSaveMetadataDebounced) {
           ST.saveMetadataDebounced = originalSaveMetadataDebounced;
         }
-      } catch (_unused15) {}
+      } catch (_unused16) {}
     };
   }
   if (typeof MutationObserver !== 'undefined' && (_document = document) !== null && _document !== void 0 && _document.body) {
@@ -39621,7 +39838,7 @@ function createCurrent(_ref2) {
         attributes: true,
         attributeFilter: ['class']
       });
-    } catch (_unused16) {}
+    } catch (_unused17) {}
   }
 
   // --- wire controls ---
@@ -39668,7 +39885,7 @@ function createCurrent(_ref2) {
     autoPager.teardown();
     try {
       categories.renderCategoryManagerPage();
-    } catch (_unused17) {}
+    } catch (_unused18) {}
     updateChatListDisplay();
   }
   function reset() {
@@ -39695,50 +39912,50 @@ function createCurrent(_ref2) {
       } of eventSubscriptions.splice(0)) {
         try {
           eventSource.removeListener(eventName, handler);
-        } catch (_unused18) {}
+        } catch (_unused19) {}
       }
     }
     if (restoreSaveMetadata) {
       try {
         restoreSaveMetadata();
-      } catch (_unused19) {}
+      } catch (_unused20) {}
       restoreSaveMetadata = null;
     }
     try {
       sortSelect.replaceWith(sortSelect.cloneNode(true));
-    } catch (_unused20) {}
-    try {
-      searchInput.replaceWith(searchInput.cloneNode(true));
     } catch (_unused21) {}
     try {
-      showAllBtn.replaceWith(showAllBtn.cloneNode(true));
+      searchInput.replaceWith(searchInput.cloneNode(true));
     } catch (_unused22) {}
     try {
-      showMoreBtn.replaceWith(showMoreBtn.cloneNode(true));
+      showAllBtn.replaceWith(showAllBtn.cloneNode(true));
     } catch (_unused23) {}
+    try {
+      showMoreBtn.replaceWith(showMoreBtn.cloneNode(true));
+    } catch (_unused24) {}
     try {
       var _sidebarExpansionObse;
       (_sidebarExpansionObse = sidebarExpansionObserver) === null || _sidebarExpansionObse === void 0 || _sidebarExpansionObse.disconnect();
-    } catch (_unused24) {}
+    } catch (_unused25) {}
     try {
       var _titleButtonsRoot;
       (_titleButtonsRoot = titleButtonsRoot) === null || _titleButtonsRoot === void 0 || _titleButtonsRoot.unmount();
-    } catch (_unused25) {}
+    } catch (_unused26) {}
     titleButtonsRoot = null;
     try {
       var _mobileQuickSwitch2, _mobileQuickSwitch2$d;
       (_mobileQuickSwitch2 = mobileQuickSwitch) === null || _mobileQuickSwitch2 === void 0 || (_mobileQuickSwitch2$d = _mobileQuickSwitch2.dispose) === null || _mobileQuickSwitch2$d === void 0 || _mobileQuickSwitch2$d.call(_mobileQuickSwitch2);
-    } catch (_unused26) {}
+    } catch (_unused27) {}
     mobileQuickSwitch = null;
     try {
       var _mobileAvatarBinding4, _mobileAvatarBinding5;
       (_mobileAvatarBinding4 = mobileAvatarBinding) === null || _mobileAvatarBinding4 === void 0 || (_mobileAvatarBinding5 = _mobileAvatarBinding4.dispose) === null || _mobileAvatarBinding5 === void 0 || _mobileAvatarBinding5.call(_mobileAvatarBinding4);
-    } catch (_unused27) {}
+    } catch (_unused28) {}
     mobileAvatarBinding = null;
     autoPager.teardown();
     try {
       el.remove();
-    } catch (_unused28) {}
+    } catch (_unused29) {}
   }
 
   // Initial population

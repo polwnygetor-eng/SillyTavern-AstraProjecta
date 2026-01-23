@@ -280,7 +280,7 @@ async function fetchGroupCreation(chatId, headers) {
     }
 }
 
-export function createChatCreationLoader({ requestHeadersFactory, toMoment } = {}) {
+export function createChatCreationLoader({ requestHeadersFactory, toMoment, onCreationLoaded } = {}) {
     const cache = new Map();
 
     function toMomentSafe(value) {
@@ -291,6 +291,24 @@ export function createChatCreationLoader({ requestHeadersFactory, toMoment } = {
             return result && typeof result === 'object' ? result : null;
         } catch {
             return null;
+        }
+    }
+
+    function emitCreation({ chat, creation, scope }) {
+        const chatId = String(chat?.file_name ?? '').trim();
+        if (!chatId) return;
+        if (typeof onCreationLoaded === 'function') {
+            try {
+                onCreationLoaded({
+                    chatId,
+                    chat,
+                    creation,
+                    scopeType: scope?.type || null,
+                    scopeId: scope?.id || null,
+                });
+            } catch {
+                /* ignore callback errors */
+            }
         }
     }
 
@@ -354,6 +372,7 @@ export function createChatCreationLoader({ requestHeadersFactory, toMoment } = {
             const creation = await load(scope, chat, headers);
             if (creation) {
                 applyCreation(chat, creation);
+                emitCreation({ chat, creation, scope });
             }
         };
 

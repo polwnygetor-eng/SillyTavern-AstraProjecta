@@ -13,7 +13,14 @@ import { createChatCreationLoader } from './chat-creation-loader.js';
  * @param {Function} [deps.toMoment] - Optional timestamp->moment converter.
  * @param {Function} [deps.onPreviewLoaded] - Notified when a preview finishes loading.
  */
-export function createChatListController({ getChatFiles, getContext, toMoment, requestHeadersFactory, onPreviewLoaded }) {
+export function createChatListController({
+    getChatFiles,
+    getContext,
+    toMoment,
+    requestHeadersFactory,
+    onPreviewLoaded,
+    onCreationLoaded,
+}) {
     const PAGE_SIZE = 10;
     const SHOW_ALL_INITIAL_PAGES = 3;
     const AUTO_PAGE_STEP_PAGES = 2;
@@ -35,7 +42,11 @@ export function createChatListController({ getChatFiles, getContext, toMoment, r
                     : { format: () => '', valueOf: () => (ts ?? 0) });
 
     const backgroundLoader = createChatBackgroundLoader({ requestHeadersFactory, onPreviewLoaded });
-    const creationLoader = createChatCreationLoader({ requestHeadersFactory, toMoment: momentify });
+    const creationLoader = createChatCreationLoader({
+        requestHeadersFactory,
+        toMoment: momentify,
+        onCreationLoaded,
+    });
 
     async function loadRaw(query) {
         const q = String(query || '').trim();
@@ -136,12 +147,16 @@ export function createChatListController({ getChatFiles, getContext, toMoment, r
             const sortedItems = sortChats(items, sort);
             const { toRender, hasMore, isAutoPaging } = paginate(sortedItems, isSearchMode);
             try {
-                await backgroundLoader.hydrate(toRender, ctx, { priorityChatId: currentChatId });
+                backgroundLoader
+                    .hydrate(toRender, ctx, { priorityChatId: currentChatId })
+                    .catch(() => {});
             } catch {
                 /* soft-fail */
             }
             try {
-                await creationLoader.hydrate(toRender, ctx, { priorityChatId: currentChatId });
+                creationLoader
+                    .hydrate(toRender, ctx, { priorityChatId: currentChatId })
+                    .catch(() => {});
             } catch {
                 /* soft-fail */
             }
